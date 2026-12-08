@@ -179,12 +179,59 @@ def build(packet):
     return data + struct.pack("<I", checksum(data))
 
 
+# --- Remote method calls --------------------------------------------------------
+SIMPLE_AUTH, SECURE_CONNECTION = 16, 11
+SUCCESS = 0x10001
+NOT_IMPLEMENTED = 0x80010002
+SERVER_PID, PLAYER_PID, TRACKING_PID = 2, 1000, 1001
+
+
+def string(text):
+    data = text.encode() + b"\0"
+    return struct.pack("<H", len(data)) + data
+
+
+def call(protocol, method, arguments):
+    """Return the result bytes of a method, or None if it is not supported."""
+    if protocol == SIMPLE_AUTH and method in (2, 4):  # LoginWithToken, Login
+        # Login is used by the game's own "Tracking" analytics account.
+        pid = PLAYER_PID if method == 2 else TRACKING_PID
+        secure = (f"prudp:/address=127.0.0.1;port={GAME_PORT};CID=1;PID={SERVER_PID};"
+                  "sid=1;stream=3;type=2")
+        connection = string(secure) + struct.pack("<I", 0) + string("")
+        return struct.pack("<II", SUCCESS, pid) + connection + string("")
+    if protocol == SECURE_CONNECTION and method in (1, 4):  # Register, RegisterEx
+        url = f"prudp:/address=127.0.0.1;port={GAME_PORT};type=3"
+        return struct.pack("<II", SUCCESS, 1) + string(url)
+    return None
+
+
+def respond(data):
+    """Answer one request message, or return None if it is not a request."""
+    if len(data) < 13 or not data[4] & 0x80:
+        return None
+    protocol, offset = data[4] & 0x7F, 5
+    if protocol == 0x7F:
+        protocol, = struct.unpack_from("<H", data, offset)
+        offset += 2
+    call_id, method = struct.unpack_from("<II", data, offset)
+    result = call(protocol, method, data[offset + 8:])
+    head = bytes([protocol]) if protocol < 0x7F else b"\x7f" + struct.pack("<H", protocol)
+    if result is None:
+        log(f"    NOT SUPPORTED: protocol {protocol} method {method}")
+        body = head + b"\0" + struct.pack("<II", NOT_IMPLEMENTED, call_id)
+    else:
+        log(f"    answered: protocol {protocol} method {method}")
+        body = head + b"\1" + struct.pack("<II", call_id, method | 0x8000) + result
+    return struct.pack("<I", len(body)) + body
+
+
 class Game:
     def __init__(self):
         self.clients = {}
 
     def answer(self, data, address):
-        """Return the reply to one datagram, or None."""
+        """Return the replies to one datagram."""
         packet = parse(data)
         kind = TYPES[packet["type"]]
         who = (address, packet["source"])
@@ -192,32 +239,48 @@ class Game:
             f" flags {packet['flags']} payload {len(packet['payload'])}"
             f"{'' if packet['valid'] else '  CHECKSUM MISMATCH: ' + data.hex()}")
         if packet["flags"] & ACK:
-            return None
+            return []
         reply = dict(packet, source=packet["dest"], dest=packet["source"],
                      flags=ACK | HAS_SIZE, payload=b"")
         if packet["type"] == SYN:
-            client = self.clients.setdefault(
-                who, {"server": secrets.randbits(32), "client": 0, "session": secrets.randbits(8)})
+            client = self.clients.get(who)
+            if client is None or client["connected"]:
+                client = self.clients[who] = {
+                    "server": secrets.randbits(32), "client": 0, "session": secrets.randbits(8),
+                    "connected": False, "sequence": 1, "seen": set()}
             reply.update(session=0, signature=0, conn=client["server"])
-            return build(reply)
+            return [build(reply)]
         client = self.clients.get(who)
         if client is None:
             log("    unknown connection, ignored")
-            return None
+            return []
         if packet["type"] == CONNECT:
             client["client"] = packet["conn"]
+            client["connected"] = True
             reply.update(conn=0)
         if packet["payload"]:
             describe_message(packet)
         reply.update(signature=client["client"], session=client["session"])
-        return build(reply) if packet["flags"] & NEED_ACK else None
+        replies = [build(reply)] if packet["flags"] & NEED_ACK else []
+        # A resent packet is acknowledged again but answered only once.
+        if packet["type"] == STREAM and packet["sequence"] not in client["seen"]:
+            client["seen"].add(packet["sequence"])
+            answer = respond(packet["payload"])
+            if answer:
+                replies.append(build({
+                    "source": packet["dest"], "dest": packet["source"], "type": STREAM,
+                    "flags": RELIABLE | NEED_ACK | HAS_SIZE, "session": client["session"],
+                    "signature": client["client"], "sequence": client["sequence"],
+                    "fragment": 0, "payload": answer}))
+                client["sequence"] += 1
+        return replies
 
 
 def describe_message(packet):
     data = packet["payload"]
     if packet["type"] == STREAM and packet["fragment"] == 0 and len(data) >= 13 and data[4] & 0x80:
-        call, method = struct.unpack_from("<II", data, 5)
-        log(f"    request: protocol {data[4] & 0x7F} method {method} call {call}")
+        call_id, method = struct.unpack_from("<II", data, 5)
+        log(f"    request: protocol {data[4] & 0x7F} method {method} call {call_id}")
     log(f"    data: {data.hex()}")
 
 
@@ -226,8 +289,7 @@ def udp(sock):
     while True:
         data, address = sock.recvfrom(65535)
         try:
-            reply = game.answer(data, address)
-            if reply:
+            for reply in game.answer(data, address):
                 sock.sendto(reply, address)
         except (ValueError, IndexError, struct.error, zlib.error) as error:
             log(f"udp could not read ({error}): {data.hex()}")

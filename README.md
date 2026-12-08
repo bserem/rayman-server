@@ -1,7 +1,8 @@
-# Local Rayman Legends server (stage 1: listening)
+# Local Rayman Legends server (work in progress)
 
-This does **not** serve challenges yet. It answers the game's configuration and
-login requests and records what the game sends next.
+This does **not** serve challenges yet. The game reaches it, logs in on the web
+and completes the protocol handshake. Replies to the in-protocol login are new
+and not yet tested against the game. Requests it does not know are logged.
 
 ## Test run
 
