@@ -15,6 +15,13 @@ def string(text):
     return struct.pack("<H", len(data)) + data
 
 
+def competition(number, kind, a, b, c, d):
+    """One entry of the challenge list (method 14). Field meanings are not known yet."""
+    empty_list = struct.pack("<I", 0)
+    return (struct.pack("<II", number, kind) + empty_list
+            + struct.pack("<IIII", a, b, c, d) + empty_list + struct.pack("<I", 0))
+
+
 def call(protocol, method, arguments):
     """Return the result bytes of a method, or None if it is not supported."""
     if protocol == SIMPLE_AUTH and method in (2, 4):  # LoginWithToken, Login
@@ -45,7 +52,12 @@ def call(protocol, method, arguments):
         return b""
     if (protocol, method) == (200, 3):  # player card upload (cups etc.)
         return struct.pack("<4H?", 0, 0, 0, 0, False)  # four numbers and a flag
-    if protocol == 200 and method in (6, 8, 14):  # one list each; empty for now
+    if (protocol, method) == (200, 14):  # the challenge list
+        # Experiment: different values in each field, to see which one the
+        # paintings show (600 seconds would read as 10 minutes, and so on).
+        entries = [competition(n + 1, n, 600, 1200, 1800, 2400) for n in range(4)]
+        return struct.pack("<I", len(entries)) + b"".join(entries)
+    if protocol == 200 and method in (6, 8):  # one list each; empty for now
         return struct.pack("<I", 0)
     if protocol == 49 and method in (1, 2, 5, 6, 7):  # Uplay actions, rewards, news: none
         return struct.pack("<I", 0)
