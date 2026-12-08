@@ -57,6 +57,8 @@ def call(protocol, method, arguments):
         # paintings show (600 seconds would read as 10 minutes, and so on).
         entries = [competition(n + 1, n, 600, 1200, 1800, 2400) for n in range(4)]
         return struct.pack("<I", len(entries)) + b"".join(entries)
+    if (protocol, method) == (200, 16):  # a list, a number, another list
+        return struct.pack("<III", 0, 0, 0)
     if protocol == 200 and method in (6, 8):  # one list each; empty for now
         return struct.pack("<I", 0)
     if protocol == 49 and method in (1, 2, 5, 6, 7):  # Uplay actions, rewards, news: none
