@@ -200,8 +200,10 @@ def call(protocol, method, arguments):
         # again", and fails if it is redirected twice. Empty means "stay".
         connection = string("") + struct.pack("<I", 0) + string("")
         return struct.pack("<II", SUCCESS, pid) + connection + string("")
-    if protocol == SECURE_CONNECTION and method in (1, 4):  # Register, RegisterEx
-        url = f"prudp:/address=127.0.0.1;port={GAME_PORT};type=3"
+    registers = ((SIMPLE_AUTH, 6), (SECURE_CONNECTION, 1), (SECURE_CONNECTION, 4))
+    if (protocol, method) in registers:  # Register, RegisterEx
+        # The address the server "sees" the game at: its usual local port.
+        url = "prudp:/address=127.0.0.1;port=3074;sid=15;type=3"
         return struct.pack("<II", SUCCESS, 1) + string(url)
     return None
 
