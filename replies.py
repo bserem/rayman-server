@@ -41,9 +41,11 @@ def call(protocol, method, arguments):
     if (protocol, method) == (200, 1):  # LoadVersion
         # version, sandbox name, unknown. The game accepts only versions 91-92.
         return struct.pack("<I", 91) + string("local") + struct.pack("<I", 0)
-    if (protocol, method) == (200, 2):  # sends two strings, expects only success
+    if protocol == 200 and method in (2, 17):  # no return values, only success
         return b""
-    if protocol == 49 and method in (1, 5, 7):  # Uplay actions, rewards, news: none
+    if protocol == 200 and method in (6, 14):  # one list each; empty for now
+        return struct.pack("<I", 0)
+    if protocol == 49 and method in (1, 2, 5, 6, 7):  # Uplay actions, rewards, news: none
         return struct.pack("<I", 0)
     if (protocol, method) == (TRACKING, 4):  # GetConfiguration: track nothing
         return struct.pack("<I", 0)
