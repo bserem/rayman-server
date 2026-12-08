@@ -1,8 +1,13 @@
 # Local Rayman Legends server (work in progress)
 
 This does **not** serve challenges yet. The game reaches it, logs in on the web
-and completes the protocol handshake. Replies to the in-protocol login are new
-and not yet tested against the game. Requests it does not know are logged.
+completes the protocol handshake, logs in and registers. The game still reports
+that the servers are unavailable.
+Requests it does not know are logged.
+
+Replies live in `replies.py`. The running server reloads it on every change, so
+neither the server nor the game needs restarting. Open connections are also kept
+if the server is restarted.
 
 ## Test run
 

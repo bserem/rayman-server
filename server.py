@@ -18,6 +18,7 @@ import struct
 import subprocess
 import sys
 import threading
+import types
 import zlib
 
 HOSTS = "/etc/hosts"
@@ -180,47 +181,26 @@ def build(packet):
 
 
 # --- Remote method calls --------------------------------------------------------
-SIMPLE_AUTH, SECURE_CONNECTION, ACCOUNT, TRACKING = 16, 11, 29, 36
-PLAYER_NAME = "Player"
-SUCCESS = 0x10001
 NOT_IMPLEMENTED = 0x80010002
-SERVER_PID, PLAYER_PID, TRACKING_PID = 2, 1000, 1001
+REPLIES = os.path.join(HERE, "replies.py")
+loaded = {"time": None, "module": None}
 
 
-def string(text):
-    data = text.encode() + b"\0"
-    return struct.pack("<H", len(data)) + data
-
-
-def call(protocol, method, arguments):
-    """Return the result bytes of a method, or None if it is not supported."""
-    if protocol == SIMPLE_AUTH and method in (2, 4):  # LoginWithToken, Login
-        # Login is used by the game's own "Tracking" analytics account.
-        pid = PLAYER_PID if method == 2 else TRACKING_PID
-        # The game treats a non-empty address here as "reconnect there and log in
-        # again", and fails if it is redirected twice. Empty means "stay".
-        connection = string("") + struct.pack("<I", 0) + string("")
-        return struct.pack("<II", SUCCESS, pid) + connection + string("")
-    registers = ((SIMPLE_AUTH, 6), (SECURE_CONNECTION, 1), (SECURE_CONNECTION, 4))
-    if (protocol, method) in registers:  # Register, RegisterEx
-        # The address the server "sees" the game at: its usual local port.
-        url = "prudp:/address=127.0.0.1;port=3074;sid=15;type=3"
-        return struct.pack("<II", SUCCESS, 1) + string(url)
-    if (protocol, method) == (ACCOUNT, 3):  # GetAccount
-        status = struct.pack("<I???", 0, False, False, False)
-        account = (string("local-player") + string(PLAYER_NAME) + string("") + status
-                   + string("") + struct.pack("<QI", 0, 0) + string("US")
-                   + struct.pack("<??", False, False) + string("") + string("") + string("en")
-                   + struct.pack("<I", 0))  # no external accounts
-        return account + struct.pack("<?", True)  # the account exists
-    if (protocol, method) == (200, 1):  # Rayman's own storage service
-        # A probe, not a known layout: zeros usually read as empty lists.
-        return bytes(64)
-    if protocol == 49 and method in (1, 5, 7):  # Uplay actions, rewards, news: none
-        return struct.pack("<I", 0)
-    if (protocol, method) == (TRACKING, 4):  # GetConfiguration: track nothing
-        return struct.pack("<I", 0)
-    return None
+def replies():
+    """The current replies.py, reloaded when the file changes."""
+    changed = os.stat(REPLIES).st_mtime_ns
+    if changed != loaded["time"]:
+        loaded["time"] = changed
+        try:
+            module = types.ModuleType("replies")
+            with open(REPLIES) as f:
+                exec(compile(f.read(), REPLIES, "exec"), module.__dict__)
+            module.GAME_PORT = GAME_PORT
+            loaded["module"] = module
+            log("loaded replies.py")
+        except Exception as error:  # keep serving with the last good version
+            log(f"replies.py has an error, keeping the old one: {error!r}")
+    return loaded["module"]
 
 
 def respond(data):
@@ -232,7 +212,11 @@ def respond(data):
         protocol, = struct.unpack_from("<H", data, offset)
         offset += 2
     call_id, method = struct.unpack_from("<II", data, offset)
-    result = call(protocol, method, data[offset + 8:])
+    try:
+        result = replies().call(protocol, method, data[offset + 8:])
+    except Exception as error:
+        log(f"    replies.py failed: {error!r}")
+        result = None
     head = bytes([protocol]) if protocol < 0x7F else b"\x7f" + struct.pack("<H", protocol)
     if result is None:
         log(f"    NOT SUPPORTED: protocol {protocol} method {method}")
@@ -244,9 +228,23 @@ def respond(data):
 
 
 class Game:
-    def __init__(self, port):
+    def __init__(self, port, state=None):
         self.port = port
+        self.state = state
         self.clients = {}
+        if state and os.path.exists(state):
+            with open(state) as f:
+                for entry in json.load(f):
+                    who = ((entry.pop("host"), entry.pop("port")), entry.pop("vport"))
+                    self.clients[who] = dict(entry, seen=set(entry["seen"]))
+
+    def save(self):
+        if not self.state:
+            return
+        entries = [dict(c, host=a[0], port=a[1], vport=v, seen=sorted(c["seen"]))
+                   for (a, v), c in self.clients.items()]
+        with open(self.state, "w") as f:
+            json.dump(entries, f)
 
     def answer(self, data, address):
         """Return the replies to one datagram."""
@@ -307,12 +305,14 @@ def describe_message(packet):
 
 
 def udp(sock):
-    game = Game(sock.getsockname()[1])
+    game = Game(sock.getsockname()[1], os.path.join(DATA, "connections.json"))
+    replies()
     while True:
         data, address = sock.recvfrom(65535)
         try:
             for reply in game.answer(data, address):
                 sock.sendto(reply, address)
+            game.save()
         except (ValueError, IndexError, struct.error, zlib.error) as error:
             log(f"udp could not read ({error}): {data.hex()}")
 

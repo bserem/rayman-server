@@ -1,0 +1,46 @@
+"""What the server answers. The running server reloads this file when it changes,
+so edits apply without restarting the server or the game."""
+import struct
+
+GAME_PORT = 21126
+SIMPLE_AUTH, SECURE_CONNECTION, ACCOUNT, TRACKING = 16, 11, 29, 36
+PLAYER_NAME = "Player"
+SUCCESS = 0x10001
+NOT_IMPLEMENTED = 0x80010002
+SERVER_PID, PLAYER_PID, TRACKING_PID = 2, 1000, 1001
+
+
+def string(text):
+    data = text.encode() + b"\0"
+    return struct.pack("<H", len(data)) + data
+
+
+def call(protocol, method, arguments):
+    """Return the result bytes of a method, or None if it is not supported."""
+    if protocol == SIMPLE_AUTH and method in (2, 4):  # LoginWithToken, Login
+        # Login is used by the game's own "Tracking" analytics account.
+        pid = PLAYER_PID if method == 2 else TRACKING_PID
+        # The game treats a non-empty address here as "reconnect there and log in
+        # again", and fails if it is redirected twice. Empty means "stay".
+        connection = string("") + struct.pack("<I", 0) + string("")
+        return struct.pack("<II", SUCCESS, pid) + connection + string("")
+    registers = ((SIMPLE_AUTH, 6), (SECURE_CONNECTION, 1), (SECURE_CONNECTION, 4))
+    if (protocol, method) in registers:  # Register, RegisterEx
+        # The address the server "sees" the game at: its usual local port.
+        url = "prudp:/address=127.0.0.1;port=3074;sid=15;type=3"
+        return struct.pack("<II", SUCCESS, 1) + string(url)
+    if (protocol, method) == (ACCOUNT, 3):  # GetAccount
+        status = struct.pack("<I???", 0, False, False, False)
+        account = (string("local-player") + string(PLAYER_NAME) + string("") + status
+                   + string("") + struct.pack("<QI", 0, 0) + string("US")
+                   + struct.pack("<??", False, False) + string("") + string("") + string("en")
+                   + struct.pack("<I", 0))  # no external accounts
+        return account + struct.pack("<?", True)  # the account exists
+    if (protocol, method) == (200, 1):  # Rayman's own storage service
+        # A probe, not a known layout: zeros usually read as empty lists.
+        return bytes(64)
+    if protocol == 49 and method in (1, 5, 7):  # Uplay actions, rewards, news: none
+        return struct.pack("<I", 0)
+    if (protocol, method) == (TRACKING, 4):  # GetConfiguration: track nothing
+        return struct.pack("<I", 0)
+    return None
