@@ -28,7 +28,6 @@ DATA = os.path.join(HERE, "data")
 HTTP_PORT = int(os.environ.get("RS_HTTP", 80))
 HTTPS_PORT = int(os.environ.get("RS_HTTPS", 443))
 GAME_PORT = int(os.environ.get("RS_GAME", 21126))
-SECURE_PORT = GAME_PORT + 1
 
 CONFIG = [{"Name": "SandboxUrl", "Values": [f"prudp:/address=127.0.0.1;port={GAME_PORT}"]}]
 SECRET = re.compile(r'(?i)((?:pass(?:word)?|ticket|token|email|username)[\w-]*["\']?\s*(?:[:=]|>)\s*["\']?)'
@@ -197,12 +196,12 @@ def call(protocol, method, arguments):
     if protocol == SIMPLE_AUTH and method in (2, 4):  # LoginWithToken, Login
         # Login is used by the game's own "Tracking" analytics account.
         pid = PLAYER_PID if method == 2 else TRACKING_PID
-        secure = (f"prudp:/address=127.0.0.1;port={SECURE_PORT};CID=1;PID={SERVER_PID};"
-                  "sid=1;stream=3;type=2")
-        connection = string(secure) + struct.pack("<I", 0) + string("")
+        # The game treats a non-empty address here as "reconnect there and log in
+        # again", and fails if it is redirected twice. Empty means "stay".
+        connection = string("") + struct.pack("<I", 0) + string("")
         return struct.pack("<II", SUCCESS, pid) + connection + string("")
     if protocol == SECURE_CONNECTION and method in (1, 4):  # Register, RegisterEx
-        url = f"prudp:/address=127.0.0.1;port={SECURE_PORT};type=3"
+        url = f"prudp:/address=127.0.0.1;port={GAME_PORT};type=3"
         return struct.pack("<II", SUCCESS, 1) + string(url)
     return None
 
@@ -312,8 +311,6 @@ def run():
     secure = Server(("127.0.0.1", HTTPS_PORT), Handler)
     game = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     game.bind(("127.0.0.1", GAME_PORT))
-    next_step = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    next_step.bind(("127.0.0.1", SECURE_PORT))
     # The low ports are open now, so give up root before handling any data.
     if os.geteuid() == 0:
         uid, gid = int(os.environ.get("SUDO_UID", 65534)), int(os.environ.get("SUDO_GID", 65534))
@@ -327,9 +324,9 @@ def run():
     secure.tls.set_ciphers("ALL:@SECLEVEL=0")
     secure.tls.minimum_version = ssl.TLSVersion.TLSv1
     secure.tls.load_cert_chain(*certificate())
-    for target in (web.serve_forever, secure.serve_forever, lambda: udp(game), lambda: udp(next_step)):
+    for target in (web.serve_forever, secure.serve_forever, lambda: udp(game)):
         threading.Thread(target=target, daemon=True).start()
-    log(f"listening on http {HTTP_PORT}, https {HTTPS_PORT}, udp {GAME_PORT} and {SECURE_PORT}")
+    log(f"listening on http {HTTP_PORT}, https {HTTPS_PORT}, udp {GAME_PORT}")
     try:
         threading.Event().wait()
     except KeyboardInterrupt:
