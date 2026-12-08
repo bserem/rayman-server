@@ -213,6 +213,8 @@ def call(protocol, method, arguments):
                    + struct.pack("<??", False, False) + string("") + string("") + string("en")
                    + struct.pack("<I", 0))  # no external accounts
         return account + struct.pack("<?", True)  # the account exists
+    if (protocol, method) == (49, 7):  # UplayWelcome: no news items
+        return struct.pack("<I", 0)
     if (protocol, method) == (TRACKING, 4):  # GetConfiguration: track nothing
         return struct.pack("<I", 0)
     return None
