@@ -12,10 +12,10 @@ Replies live in `replies.py`. The running server reloads it on every change, so
 neither the server nor the game needs restarting. Open connections are also kept
 if the server is restarted.
 
-## Test run
+## Run it
 
 1. Quit Rayman Legends.
-2. Move the training room mod aside, to get the original Challenges back:
+2. Move the training room mod aside, to get the online Challenges room:
 
        cd ~/.local/share/Steam/steamapps/common/"Rayman Legends" && mv patch_PC.ipk patch_PC.ipk.off
 
@@ -24,12 +24,15 @@ if the server is restarted.
        sudo python3 -I server.py on
        sudo python3 -I server.py run
 
-4. Start the game, wait at the main gallery, visit the Challenges room, then quit.
-5. Press Ctrl+C, then:
+4. Start the game and jump into the Challenges painting.
 
-       sudo python3 -I server.py off
+## Stop and go back to normal
 
-6. Restore the mod: rename `patch_PC.ipk.off` back to `patch_PC.ipk`.
+1. Quit the game, then press Ctrl+C in the server window.
+2. `sudo python3 -I server.py off`
+3. Rename `patch_PC.ipk.off` back to `patch_PC.ipk`.
+
+Notes for development are in `AGENTS.md`, next steps in `TASKS.md`.
 
 The log is `data/server.log`. Values that look like passwords, tickets or e-mail
 addresses are hidden, but read it before sharing it.

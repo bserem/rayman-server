@@ -1,0 +1,134 @@
+# Rayman Legends local challenge server
+
+Goal: give the user's Rayman Legends (Steam, Proton, Linux) its online daily and
+weekly challenges back, served from this PC. Ubisoft's servers are gone.
+
+Read `TASKS.md` for what to do next.
+
+## Working with the user
+
+- Commit each change to git, **single-line messages**, no body or trailer.
+- Do not push; there is no remote.
+- You cannot use `sudo`. The user runs the server and the redirect themselves.
+- Game restarts are very slow on this machine. Avoid asking for them.
+- Give precise numbered steps when the user has to do something.
+- The user takes screenshots with F12 and says "check". Screenshots are in
+  `~/.local/share/Steam/userdata/STEAMID/760/remote/242550/screenshots/`.
+  Logs are in `data/server.log` (use `grep -a`; it has some NUL bytes).
+- Say plainly what is verified and what is a guess.
+
+## Running
+
+    sudo python3 -I server.py on     # /etc/hosts: 3 ubi.com names -> 127.0.0.1
+    sudo python3 -I server.py run    # ports 80, 443, udp 21126; drops root
+    sudo python3 -I server.py off    # undo
+
+The training room mod must be moved aside while testing, and restored for
+normal play (in `~/.local/share/Steam/steamapps/common/Rayman Legends/`):
+`patch_PC.ipk` <-> `patch_PC.ipk.off`. The online challenge room only appears
+without it.
+
+## Files
+
+- `server.py`: redirect, web server, game protocol (PRUDP). Restart the server
+  after changing it (connections survive, in `data/connections.json`).
+- `replies.py`: every method answer. Reloaded live; no restart needed.
+- `tools/test_server.py`: run before every commit:
+  `python3 -I tools/test_server.py . /tmp`
+- `tools/exe.py`: reads the game's program (see its docstring). Run `dis` first.
+- `data/` (ignored): logs, certificate, disassembly. Logs hold the user's name
+  and local addresses; never commit or share them.
+- `python3 -I` is used throughout, so modules cannot import their neighbours.
+
+## Protocol facts (all verified against the game)
+
+1. HTTPS `signupservice.ubi.com` `LogInAndGet`: old TLS, any certificate is
+   accepted. Reply `{"LogInAndGetResult":{"Token":[bytes]}}`; the game only
+   Base64-encodes the bytes.
+2. HTTP `GetOnlineConfig?onlineConfigID=ab441328fcce4433932d2afa979fc6ef`:
+   reply gives `SandboxUrl` = our UDP port.
+3. UDP: Quazal PRUDP. Access key `LhQ6EFaR`, **4-byte** checksum (sum of
+   zero-padded LE words + low byte of the key sum), RC4 key `CD&ML`.
+4. Messages: `u32 size, u8 protocol|0x80 (0xff + u16 if >= 127), u32 call,
+   u32 method, args`. Strings are `u16 length` (with NUL) + bytes. Lists are
+   `u32 count` + items.
+5. After login the reply's station URL must be **empty**; non-empty means
+   "redirect and log in again", and a second redirect fails (code at 581120).
+6. Order seen: 16/2 LoginWithToken, 16/6 Register, 29/3 GetAccount, 49/7,
+   200/1, 200/2. A second connection (account "Tracking") does 16/4, 16/6, 36/4.
+   Entering Challenges: 49/*, 200/6, 200/14, 200/8, 200/3, later 200/16.
+7. The game fetches the challenge list (200/14) **once per game session**.
+   Seeing a changed list needs a game restart.
+
+Reference implementation for the generic Ubisoft protocols (another game, 1-byte
+checksum, no licence file): https://github.com/unixoide/5th-echelon
+(`tools/rmc.txt` names protocol and method numbers).
+
+## Protocol 200: Rayman's "OLSStorage" (17 methods)
+
+Addresses are virtual addresses in `Rayman Legends.exe` (image base 400000).
+
+- Senders for methods 1..17: 90a190 90a310 90a470 90a6d0 90a830 90a990 90aae0
+  90ac60 90adb0 90af70 90b100 90b310 90b470 90b600 90b750 90b8f0 90ba80
+- Their callers: 58d519 58d7f6 915d1d 915e94 8cb3b7 8c489e 58afa1 8ce37e 908162
+  8ce049 58cdf9 58d128 91591f 58bf1e 9163d4 91696b 916f6e
+- Reply reader: switch at 90bc10 (jump table 90be00, method id - 0x8001).
+- Field readers: 572be0 u32, 911760 u16, 572c60 u8, 572c20 u8, 574f30 u64,
+  8f5a50 string, 8f9a60 list<u32>, 900f70 list<string>, 90d910 and 90d9e0
+  list<struct>.
+
+| Method | Returns | Notes |
+|---|---|---|
+| 1 | u32 version, string sandbox, u32 ? | "LoadVersion"; version must be 91 or 92 (58d54b) |
+| 2 | nothing | sends language and player name |
+| 3 | 4 x u16, u8 | game uploads its player card (cups: gold, silver, bronze seen) |
+| 4, 5 | list | not requested yet |
+| 6 | list of {u32, string, u32, u32, u8} (bb01b0) | probably messages |
+| 8 | list of {4 x u8, u64, u32, string, string, list<string>, list} (bb0220) | probably messages |
+| 9 | 3 lists, u32, u32, u8 | not requested yet |
+| 10 | list, list, u32 | shares a record type with method 14 |
+| 11 | u8, u8, u32, string, string | not requested yet |
+| 14 | **challenge list** (bb0410) | see below |
+| 15 | list, u32 | not requested yet |
+| 16 | list, u32, list | requested after a while in the room |
+| 7, 12, 13, 17 | nothing | |
+
+Rows 4-16 without a note about being requested are shapes read from code only.
+
+### Challenge entry (method 14)
+
+    u32 f1, u32 f2, list<u32> f3, u32 f4, u32 f5, u32 f6, u32 seconds_left,
+    list<record> f8, u32 f9
+
+- Only `seconds_left` is identified (on screen).
+- Test data currently sent: 4 entries, f1 = 1..4, f2 = 0..3, f3 empty,
+  f4/f5/f6 = 600/1200/1800, seconds_left = 2400, f8 empty, f9 = 0.
+- Result: Daily and Weekly showed "39 minutes left"; Extreme showed
+  "2 players ... challenge". Paintings stay blank. Which entry or field drives
+  each painting is **not** known.
+- The record type of f8 is not traced yet (readers near 90d9e0 / 90e970 / 90e990).
+- The consumer is at 58bfa0: one 0xb8-byte object per entry (copy at 58c100).
+
+## Clues for the missing fields
+
+From RLCM (https://github.com/loriswit/rlcm), the running challenge in memory
+(base 400000, pointer at +ae7868): online flag +268, seed +294, mode +298
+(0-5), goal +2a0 (float), limit +2a4 (float), level file name +2c8, e.g.
+`challenge_shaolin_default_expert.isg`.
+Levels: spikyroad, run, goingup, drc, shaolin; difficulties normal, expert.
+Modes: 0 as far as you can, 1 grab them quickly, 2 get there quickly,
+3 against the clock, 4 as many as you can, 5 as many as you can (time limit).
+
+`~/Downloads/rlcm-python/rlcm.py` shows these live (needs sudo; never yet run
+against the real game). It is the way to check that a challenge we send arrives
+with the intended level, mode and seed.
+
+The program also names `competitionsLevels`, `competitionsModes` and
+`CompetitionFrequencyIcon_{Daily,Weekly}[_Expert]`.
+
+## Safety
+
+- The game uploads the player's real stats to this server. Back up the save
+  before risky experiments: `python3 -I ~/Downloads/rayman-tools/rayman.py backup`
+- The login request carries a userName and password. The log hides them; keep
+  it that way.
