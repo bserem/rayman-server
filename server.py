@@ -216,7 +216,7 @@ def call(protocol, method, arguments):
     if (protocol, method) == (200, 1):  # Rayman's own storage service
         # A probe, not a known layout: zeros usually read as empty lists.
         return bytes(64)
-    if (protocol, method) == (49, 7):  # UplayWelcome: no news items
+    if protocol == 49 and method in (1, 5, 7):  # Uplay actions, rewards, news: none
         return struct.pack("<I", 0)
     if (protocol, method) == (TRACKING, 4):  # GetConfiguration: track nothing
         return struct.pack("<I", 0)
