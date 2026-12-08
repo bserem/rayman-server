@@ -43,7 +43,9 @@ def call(protocol, method, arguments):
         return struct.pack("<I", 91) + string("local") + struct.pack("<I", 0)
     if protocol == 200 and method in (2, 17):  # no return values, only success
         return b""
-    if protocol == 200 and method in (6, 14):  # one list each; empty for now
+    if (protocol, method) == (200, 3):  # player card upload (cups etc.)
+        return struct.pack("<4H?", 0, 0, 0, 0, False)  # four numbers and a flag
+    if protocol == 200 and method in (6, 8, 14):  # one list each; empty for now
         return struct.pack("<I", 0)
     if protocol == 49 and method in (1, 2, 5, 6, 7):  # Uplay actions, rewards, news: none
         return struct.pack("<I", 0)
