@@ -59,6 +59,21 @@ def call(protocol, method, arguments):
         return struct.pack("<I", len(entries)) + b"".join(entries)
     if (protocol, method) == (200, 16):  # a list, a number, another list
         return struct.pack("<III", 0, 0, 0)
+    # Not requested yet. Shapes are from the game's code, contents are empty.
+    if protocol == 200:
+        empty = {
+            4: struct.pack("<I", 0),                      # list
+            5: struct.pack("<I", 0),                      # list
+            7: b"",
+            9: struct.pack("<5IB", 0, 0, 0, 0, 0, 0),     # 3 lists, 2 numbers, flag
+            10: struct.pack("<3I", 0, 0, 0),              # 2 lists, number
+            11: struct.pack("<BBI", 0, 0, 0) + string("") + string(""),
+            12: b"",
+            13: b"",
+            15: struct.pack("<II", 0, 0),                 # list, number
+        }
+        if method in empty:
+            return empty[method]
     if protocol == 200 and method in (6, 8):  # one list each; empty for now
         return struct.pack("<I", 0)
     if protocol == 49 and method in (1, 2, 5, 6, 7):  # Uplay actions, rewards, news: none
