@@ -36,9 +36,13 @@ def call(protocol, method, arguments):
                    + struct.pack("<??", False, False) + string("") + string("") + string("en")
                    + struct.pack("<I", 0))  # no external accounts
         return account + struct.pack("<?", True)  # the account exists
-    if (protocol, method) == (200, 1):  # Rayman's own storage service
-        # A probe, not a known layout: zeros usually read as empty lists.
-        return bytes(64)
+    # Protocol 200 is Rayman's own "OLSStorage" service (17 methods). Layouts
+    # here were read from the game's code.
+    if (protocol, method) == (200, 1):  # LoadVersion
+        # version, sandbox name, unknown. The game accepts only versions 91-92.
+        return struct.pack("<I", 91) + string("local") + struct.pack("<I", 0)
+    if (protocol, method) == (200, 2):  # sends two strings, expects only success
+        return b""
     if protocol == 49 and method in (1, 5, 7):  # Uplay actions, rewards, news: none
         return struct.pack("<I", 0)
     if (protocol, method) == (TRACKING, 4):  # GetConfiguration: track nothing
