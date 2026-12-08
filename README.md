@@ -1,9 +1,12 @@
 # Local Rayman Legends server (work in progress)
 
-This does **not** serve challenges yet. The game reaches it, logs in on the web
-completes the protocol handshake, logs in and registers. The game still reports
-that the servers are unavailable.
-Requests it does not know are logged.
+The game logs in and opens its Challenges room, showing Challenge of the Day,
+of the Week and Extreme, served from here. They are **not playable yet**: the
+level, mode, goal and seed fields of a challenge entry are still unknown.
+
+Known about the challenge list (protocol 200, method 14): the game asks for it
+once per session, and the 4th number of an entry is the time left in seconds.
+The version check (method 1) accepts only 91 or 92.
 
 Replies live in `replies.py`. The running server reloads it on every change, so
 neither the server nor the game needs restarting. Open connections are also kept

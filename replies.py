@@ -15,11 +15,14 @@ def string(text):
     return struct.pack("<H", len(data)) + data
 
 
-def competition(number, kind, a, b, c, d):
-    """One entry of the challenge list (method 14). Field meanings are not known yet."""
+def competition(number, kind, a, b, c, seconds_left):
+    """One entry of the challenge list (method 14).
+
+    Seen in game: the 4th number is the time left in seconds. The meaning of the
+    other numbers and of the two lists is not known yet."""
     empty_list = struct.pack("<I", 0)
     return (struct.pack("<II", number, kind) + empty_list
-            + struct.pack("<IIII", a, b, c, d) + empty_list + struct.pack("<I", 0))
+            + struct.pack("<IIII", a, b, c, seconds_left) + empty_list + struct.pack("<I", 0))
 
 
 def call(protocol, method, arguments):
@@ -76,6 +79,8 @@ def call(protocol, method, arguments):
             return empty[method]
     if protocol == 200 and method in (6, 8):  # one list each; empty for now
         return struct.pack("<I", 0)
+    if (protocol, method) == (49, 8):  # SetActionCompleted: an empty action
+        return string("") * 3 + struct.pack("<i", 0) + string("") + struct.pack("<I", 0)
     if protocol == 49 and method in (1, 2, 5, 6, 7):  # Uplay actions, rewards, news: none
         return struct.pack("<I", 0)
     if (protocol, method) == (TRACKING, 4):  # GetConfiguration: track nothing
