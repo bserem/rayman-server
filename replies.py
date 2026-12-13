@@ -71,7 +71,13 @@ def call(protocol, method, arguments):
                    competition(104, SHAOLIN, 4, 7200, players=5)]     # Weekly Expert
         return struct.pack("<I", len(entries)) + b"".join(entries)
     if (protocol, method) == (200, 16):  # a list, a number, another list
-        return struct.pack("<III", 0, 0, 0)
+        # Sent when a painting is opened; the argument is the entry's position.
+        # Experiment: one score row (layout read from the game's code at baff60,
+        # not yet confirmed), so that the game has something to show.
+        row = (struct.pack("<I", PLAYER_PID) + string(PLAYER_NAME) + struct.pack("<QQ4I", 0, 0, 0, 0, 0, 0)
+               + string("") + struct.pack("<Iff", 0, 0.0, 0.0) + struct.pack("<Q", 0)
+               + struct.pack("<5f", 0, 0, 0, 0, 0))
+        return struct.pack("<I", 1) + row + struct.pack("<I", 1) + struct.pack("<I", 0)
     # Not requested yet. Shapes are from the game's code, contents are empty.
     if protocol == 200:
         empty = {
