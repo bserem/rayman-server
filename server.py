@@ -199,6 +199,7 @@ def replies():
             with open(REPLIES) as f:
                 exec(compile(f.read(), REPLIES, "exec"), module.__dict__)
             module.GAME_PORT = GAME_PORT
+            module.DATA_DIR = os.path.join(HERE, "data")
             loaded["module"] = module
             log("loaded replies.py")
         except Exception as error:  # keep serving with the last good version

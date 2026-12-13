@@ -1,5 +1,7 @@
 """What the server answers. The running server reloads this file when it changes,
 so edits apply without restarting the server or the game."""
+import json
+import os
 import struct
 import time
 
@@ -33,6 +35,46 @@ def challenge_id(position):
     Positions 0..3 are Daily, Weekly, Daily Expert, Weekly Expert; for now every
     position changes daily."""
     return (int(time.time()) // 86400) * 4 + position + 1000
+
+
+DATA_DIR = None  # set by server.py after loading: the folder for logs and scores
+LOWER_IS_BETTER = {1, 2, 3}  # modes scored by time ("quickly"); the others by count or distance. A guess.
+
+
+def scores_path():
+    return os.path.join(DATA_DIR, "scores.json") if DATA_DIR else None
+
+
+def load_scores():
+    try:
+        with open(scores_path()) as f:
+            return json.load(f)
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def store_score(arguments):
+    """200/11: the game uploads a finished run. Layout seen twice: u32 challenge
+    id, u8, then four floats (the first is the score: 7.35 for a 7 second run),
+    then a u32. The other three floats are not identified."""
+    if len(arguments) < 25:
+        return
+    challenge, flag, score, b, c, d, tail = struct.unpack_from("<IB4fI", arguments, 0)
+    scores = load_scores()
+    entry = scores.setdefault(str(challenge), {"best": None, "runs": []})
+    entry["runs"].append({"time": time.time(), "score": score, "floats": [b, c, d], "tail": tail})
+    mode = CHALLENGES.get((challenge - 1000) % 4, CHALLENGES[0])[1]
+    better = min if mode in LOWER_IS_BETTER else max
+    entry["best"] = score if entry["best"] is None else better(entry["best"], score)
+    if not scores_path():
+        return
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(scores_path(), "w") as f:
+        json.dump(scores, f, indent=1)
+
+
+def best_score(challenge):
+    return (load_scores().get(str(challenge)) or {}).get("best")
 
 
 def packed_date():
@@ -97,6 +139,9 @@ def call(protocol, method, arguments):
     if (protocol, method) == (200, 1):  # LoadVersion
         # version, sandbox name, unknown. The game accepts only versions 91-92.
         return struct.pack("<I", 91) + string("local") + struct.pack("<I", 0)
+    if (protocol, method) == (200, 11):  # a finished run is uploaded
+        store_score(arguments)
+        return struct.pack("<BBI", 0, 0, 0) + string("") + string("")
     if protocol == 200 and method in (2, 17):  # no return values, only success
         return b""
     if (protocol, method) == (200, 3):  # player card upload (cups etc.)
@@ -114,10 +159,11 @@ def call(protocol, method, arguments):
         # number, and a list. The row holds the level choice: world, mode, goal, limit.
         position = struct.unpack("<I", arguments[:4])[0] if len(arguments) >= 4 else 0
         world, mode, goal, limit = CHALLENGES.get(position, CHALLENGES[0])
+        best = best_score(challenge_id(position))
         row = (struct.pack("<I", challenge_id(position)) + string(PLAYER_NAME)  # same id as the list entry
                 + struct.pack("<QQ", 0, 0)
                + struct.pack("<IIII", world, mode, 0, 0) + string("") + struct.pack("<I", 0)
-               + struct.pack("<ff", goal, limit) + struct.pack("<Q", packed_date()) + struct.pack("<5f", 0, 0, 0, 0, 0))
+               + struct.pack("<ff", goal, limit) + struct.pack("<Q", packed_date()) + struct.pack("<5f", best or 0.0, 0, 0, 0, 0))
         # The number after the row is stored with the game's clock: seconds left (0 = "over").
         return row + struct.pack("<I", 3600) + struct.pack("<I", 0)
     # Not requested yet. Shapes are from the game's code, contents are empty.
