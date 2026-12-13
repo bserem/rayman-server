@@ -29,9 +29,10 @@ CHALLENGES = {0: (RUN, 1, 150.0, 180.0),        # Daily: lums attack
 
 def challenge_id(position):
     """Identifier of the challenge at a list position. The game forgets what it
-    learned about a challenge when this changes. Test version: changes every 10
-    seconds, so each visit looks new. A real one would change once a day."""
-    return (int(time.time()) // 10 % 100000) * 4 + position + 1000
+    learned about a challenge when this changes, so it changes once a day (UTC).
+    Positions 0..3 are Daily, Weekly, Daily Expert, Weekly Expert; for now every
+    position changes daily."""
+    return (int(time.time()) // 86400) * 4 + position + 1000
 
 
 def packed_date():
