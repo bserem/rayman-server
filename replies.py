@@ -19,6 +19,13 @@ def string(text):
 RUN, SPIKYROAD, GOINGUP, CASTLE, SHAOLIN = 0x7C857D5D, 0x66D13E77, 0x1CE567C2, 0x51336C3A, 0xFEB74F1A
 
 
+# What each list position offers: (world, mode, goal, limit), as in the game's table.
+CHALLENGES = {0: (RUN, 1, 150.0, 180.0),        # Daily: lums attack
+              1: (SPIKYROAD, 0, -1.0, 30.0),    # Weekly: as far as you can
+              2: (GOINGUP, 0, -1.0, 30.0),      # Daily Expert
+              3: (SHAOLIN, 4, -1.0, 5.0)}       # Weekly Expert
+
+
 def competition(identifier, world, mode, seconds_left, players=0, rank=0):
     """One entry of the challenge list (method 14).
 
@@ -70,14 +77,16 @@ def call(protocol, method, arguments):
                    competition(103, GOINGUP, 0, 3600, players=5),     # Daily Expert
                    competition(104, SHAOLIN, 4, 7200, players=5)]     # Weekly Expert
         return struct.pack("<I", len(entries)) + b"".join(entries)
-    if (protocol, method) == (200, 16):  # a list, a number, another list
-        # Sent when a painting is opened; the argument is the entry's position.
-        # Experiment: one score row (layout read from the game's code at baff60,
-        # not yet confirmed), so that the game has something to show.
-        row = (struct.pack("<I", PLAYER_PID) + string(PLAYER_NAME) + struct.pack("<QQ4I", 0, 0, 0, 0, 0, 0)
-               + string("") + struct.pack("<Iff", 0, 0.0, 0.0) + struct.pack("<Q", 0)
-               + struct.pack("<5f", 0, 0, 0, 0, 0))
-        return struct.pack("<I", 1) + row + struct.pack("<I", 2) + struct.pack("<I", 0)  # 2: test value, see AGENTS.md
+    if (protocol, method) == (200, 16):  # opening a painting: challenge row, number, list
+        # The argument is the entry's position (0 Daily .. 3 Weekly Expert). The
+        # reply is ONE row (no count in front; read from baff60 and 916990), a
+        # number, and a list. The row holds the level choice: world, mode, goal, limit.
+        position = struct.unpack("<I", arguments[:4])[0] if len(arguments) >= 4 else 0
+        world, mode, goal, limit = CHALLENGES.get(position, CHALLENGES[0])
+        row = (struct.pack("<I", 1000 + position) + string(PLAYER_NAME) + struct.pack("<QQ", 0, 0)
+               + struct.pack("<IIII", world, mode, 0, 0) + string("") + struct.pack("<I", 0)
+               + struct.pack("<ff", goal, limit) + struct.pack("<Q", 0) + struct.pack("<5f", 0, 0, 0, 0, 0))
+        return row + struct.pack("<I", 0) + struct.pack("<I", 0)
     # Not requested yet. Shapes are from the game's code, contents are empty.
     if protocol == 200:
         empty = {
