@@ -26,10 +26,12 @@ def request(seq, protocol, method):
 # layouts of the painting replies (read from the game's code; a wrong size shifts every field)
 sys.path.insert(0, src); import replies
 row = replies.call(200, 16, struct.pack("<I", 0))
+# the row's u32 after the string is the level seed (verified with RLCM)
+assert struct.unpack_from("<I", row, 48)[0] == replies.challenge_seed(replies.challenge_id(0)), "method 16 seed"
 assert len(row) == 96 and struct.unpack_from("<I", row, 0)[0] == replies.challenge_id(0), "method 16 row"
 assert row[4:6] == b"\x07\x00" and row[6:13] == b"Player\0", "method 16 name"
 assert struct.unpack_from("<II", row, 29) == replies.challenge_for(0)[:2], "method 16 world"
-assert len(replies.call(200, 14, b"")) == 4 + 4 * (36 + (8 if replies.TEST_MARKERS else 0)), "method 14 entries"
+assert len(replies.call(200, 14, b"")) == 4 + 4 * 36, "method 14 entries"
 # rotation: a full week left at Monday 00:00 UTC, one second before it a single second
 monday = 1797206400
 assert time.gmtime(monday).tm_wday == 0 and replies.seconds_left(1, monday) == 604800 and replies.seconds_left(1, monday - 1) == 1

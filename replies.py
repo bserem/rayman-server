@@ -77,11 +77,6 @@ def challenge_seed(challenge):
     return (challenge * 2654435761) & 0x7FFFFFFF
 
 
-# Experiment: put a recognizable number in every unidentified field, to see which one
-# the game copies into the challenge's seed (RLCM shows it). Markers: D0.. file offset
-# (index in the low bytes), C1-C4 row u64 halves, E1/E2/E3 row u32s, 91 list entry
-# last number, F1/F2 list entry's list, A1 method 10 reply.
-TEST_MARKERS = True
 DATA_DIR = None  # set by server.py after loading: the folder for logs and scores
 LOWER_IS_BETTER = {1, 2, 3}  # modes scored by time ("quickly"); the others by count or distance. A guess.
 
@@ -141,11 +136,9 @@ def competition(identifier, world, mode, seconds_left, players=0, rank=0):
     (type, world, mode). Fields: identifier (a change resets the entry), players
     and rank (together a cup tier), a list, world, mode, rank, time left, a list
     of score rows, a number (not identified: the seed is not it)."""
-    first_list = struct.pack("<III", 2, 0xF1000000, 0xF2000000) if TEST_MARKERS else struct.pack("<I", 0)
-    last = 0x91000000 if TEST_MARKERS else 0
-    return (struct.pack("<II", identifier, players) + first_list
-            + struct.pack("<IIII", world, mode, rank, seconds_left) + struct.pack("<I", 0)
-            + struct.pack("<I", last))
+    empty_list = struct.pack("<I", 0)
+    return (struct.pack("<II", identifier, players) + empty_list
+            + struct.pack("<IIII", world, mode, rank, seconds_left) + empty_list + struct.pack("<I", 0))
 
 
 def web(path):
@@ -153,8 +146,6 @@ def web(path):
     if path.startswith("/content/challenge"):
         # The format is not known yet. 4096 zero bytes are accepted (an empty file
         # left the game on "Please wait while the challenge is downloading").
-        if TEST_MARKERS:  # a recognizable number at every 4 bytes, see TEST_MARKERS
-            return 200, b"".join(struct.pack("<I", 0xD0000000 | i) for i in range(1024))
         return 200, bytes(4096)
     return 404, b""
 
@@ -195,7 +186,7 @@ def call(protocol, method, arguments):
         # level layout, the same for every attempt of the same challenge. Without it
         # the game rolled a new layout on every attempt.
         challenge = struct.unpack("<I", arguments[:4])[0] if len(arguments) >= 4 else 0
-        return struct.pack("<II", 0, 0) + struct.pack("<I", 0xA1000000 if TEST_MARKERS else challenge_seed(challenge))
+        return struct.pack("<II", 0, 0) + struct.pack("<I", 0)
     if (protocol, method) == (200, 11):  # a finished run is uploaded
         store_score(arguments)
         return struct.pack("<BBI", 0, 0, 0) + string("") + string("")
@@ -219,8 +210,9 @@ def call(protocol, method, arguments):
         world, mode, goal, limit = challenge_for(position)
         best = best_score(challenge_id(position))
         row = (struct.pack("<I", challenge_id(position)) + string(PLAYER_NAME)  # same id as the list entry
-                + (struct.pack("<QQ", 0xC2000000C1000000, 0xC4000000C3000000) if TEST_MARKERS else struct.pack("<QQ", 0, 0))
-               + struct.pack("<IIII", world, mode, 0xE1000000 if TEST_MARKERS else 0, 0xE2000000 if TEST_MARKERS else 0) + string("") + struct.pack("<I", 0xE3000000 if TEST_MARKERS else 0)
+                + struct.pack("<QQ", 0, 0)
+               + struct.pack("<IIII", world, mode, 0, 0) + string("")
+               + struct.pack("<I", challenge_seed(challenge_id(position)))  # the level seed (verified with RLCM)
                + struct.pack("<ff", goal, limit) + struct.pack("<Q", packed_date()) + struct.pack("<5f", best or 0.0, 0, 0, 0, 0))
         # The number after the row is stored with the game's clock: seconds left (0 = "over").
         return row + struct.pack("<I", seconds_left(position)) + struct.pack("<I", 0)

@@ -181,6 +181,13 @@ Rows 4-16 without a note about being requested are shapes read from code only.
   rotation existed: position 0 run/mode 1 (lums, 34"14) and position 2
   goingup/mode 0 (distance, 140.0 m, completed flag 1; two unfinished tries sent
   flag 0). Not yet tried: the weekly paintings and any other (world, mode).
+- **The level seed (verified with RLCM, 15:xx):** it is the last u32 of the 200/16
+  row (the one after the string that follows the four world/mode numbers). With
+  marker E3000000 there, RLCM showed `seed 00 00 00 E3` and "ONLINE (read only)",
+  and the layout was the same on two attempts. The game's own value was 0
+  ("still loading") before; the 200/10 reply number, the list entry's last
+  number and the download file are NOT the seed. replies.py sends
+  `challenge_seed(id)`, the same for every attempt of a challenge.
 - Old note, now explained: the wire has **no level, mode or seed**. Those are most likely local, from the
   game's config `competitionsLevels` / `competitionsModes` (read at 4e3c5f..72),
   so f1/f2/f3 may only index into them. The config lives inside `Bundle_PC.ipk`
