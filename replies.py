@@ -93,11 +93,22 @@ def rotation(position):
     return [options[i] for i in range(rounds) for options in worlds.values() if i < len(options)]
 
 
+def rotation_offset():
+    """For testing: `echo 1 > data/rotation_offset` moves every challenge on by one
+    day (daily) or week (weekly), so combinations can be tried without waiting. No
+    file means 0, the real schedule. The ids change with it, so the game sees new challenges."""
+    try:
+        with open(os.path.join(DATA_DIR, "rotation_offset")) as f:
+            return int(f.read().strip() or 0)
+    except (OSError, ValueError, TypeError):
+        return 0
+
+
 def period(position, now=None):
     """Which day (positions 0, 2) or week (positions 1, 3, starting Monday, UTC)
     it is: the challenge stays the same for that long."""
     days = int((time.time() if now is None else now) // 86400)
-    return days if position in (0, 2) else (days + 3) // 7
+    return (days if position in (0, 2) else (days + 3) // 7) + rotation_offset()
 
 
 def seconds_left(position, now=None):

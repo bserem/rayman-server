@@ -194,6 +194,12 @@ Rows 4-16 without a note about being requested are shapes read from code only.
   (Mount Olympus etc.) are not challenges and cannot be started by the server.
   `replies.LEVELS` holds every (world, mode) row of the game's table; `rotation()`
   makes the worlds take turns so two days in a row differ.
+- **Testing the rotation:** `echo 1 > data/rotation_offset` moves every challenge
+  on by one day (daily) or week (weekly); `rm data/rotation_offset` goes back to
+  the real schedule. The id changes with it (scores are stored by id, so remove
+  the file when done; an offset id can equal a real future id). Decided with the
+  user: layouts stay fixed per challenge, and every row of the game's table is in
+  the rotation; broken combinations get removed from `LEVELS` when found.
 - Old note, now explained: the wire has **no level, mode or seed**. Those are most likely local, from the
   game's config `competitionsLevels` / `competitionsModes` (read at 4e3c5f..72),
   so f1/f2/f3 may only index into them. The config lives inside `Bundle_PC.ipk`
