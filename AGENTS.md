@@ -23,10 +23,10 @@ Read `TASKS.md` for what to do next.
     sudo python3 -I server.py run    # ports 80, 443, udp 21126; drops root
     sudo python3 -I server.py off    # undo
 
-The training room mod must be moved aside while testing, and restored for
-normal play (in `~/.local/share/Steam/steamapps/common/Rayman Legends/`):
-`patch_PC.ipk` <-> `patch_PC.ipk.off`. The online challenge room only appears
-without it.
+The training room mod (`patch_PC.ipk` in the game folder) replaces the game's
+challenge selection scene, so the online challenge room does not appear with it.
+Keep it out (`patch_PC.ipk.off`). The user does not want it; a switch script for
+it lives on the `training-room` branch.
 
 ## Files
 
