@@ -131,6 +131,13 @@ Rows 4-16 without a note about being requested are shapes read from code only.
   previews and "59 minutes left" (seconds_left 3600). Only two paintings were on
   that screen; the weekly pair was not looked at. Which level each picture is
   was not identified.
+- **Opening a painting (verified in the log and on screen, 14:53):** the game
+  sends 200/16 with one u32 (the entry's position, 0 = Daily). With empty lists
+  it stayed on "Connecting to Ubisoft server". With one score row (layout from
+  baff60, answered in replies.py) it showed the "Daily Challenge" room (score
+  board, "Your score 0.00 m", a tape-measure frame) and then sent 200/15 with
+  args u32 0, u32 59, u32 0 (meaning not known). Whether the row layout is right
+  is not confirmed: the room opens, that is all.
 - Old note, now explained: the wire has **no level, mode or seed**. Those are most likely local, from the
   game's config `competitionsLevels` / `competitionsModes` (read at 4e3c5f..72),
   so f1/f2/f3 may only index into them. The config lives inside `Bundle_PC.ipk`
