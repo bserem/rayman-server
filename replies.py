@@ -117,7 +117,8 @@ def call(protocol, method, arguments):
                 + struct.pack("<QQ", 0, 0)
                + struct.pack("<IIII", world, mode, 0, 0) + string("") + struct.pack("<I", 0)
                + struct.pack("<ff", goal, limit) + struct.pack("<Q", packed_date()) + struct.pack("<5f", 0, 0, 0, 0, 0))
-        return row + struct.pack("<I", 0) + struct.pack("<I", 0)
+        # The number after the row is stored with the game's clock: seconds left (0 = "over").
+        return row + struct.pack("<I", 3600) + struct.pack("<I", 0)
     # Not requested yet. Shapes are from the game's code, contents are empty.
     if protocol == 200:
         empty = {
