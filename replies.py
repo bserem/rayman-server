@@ -72,6 +72,11 @@ def challenge_id(position):
     return period(position) * 4 + position + 1000
 
 
+def challenge_seed(challenge):
+    """The same number for every attempt (and player) of a challenge."""
+    return (challenge * 2654435761) & 0x7FFFFFFF
+
+
 DATA_DIR = None  # set by server.py after loading: the folder for logs and scores
 LOWER_IS_BETTER = {1, 2, 3}  # modes scored by time ("quickly"); the others by count or distance. A guess.
 
@@ -177,6 +182,12 @@ def call(protocol, method, arguments):
     if (protocol, method) == (200, 1):  # LoadVersion
         # version, sandbox name, unknown. The game accepts only versions 91-92.
         return struct.pack("<I", 91) + string("local") + struct.pack("<I", 0)
+    if (protocol, method) == (200, 10):  # the player pressed Play; the argument is the challenge id
+        # Two lists and a number. Experiment: the number is the random seed of the
+        # level layout, the same for every attempt of the same challenge. Without it
+        # the game rolled a new layout on every attempt.
+        challenge = struct.unpack("<I", arguments[:4])[0] if len(arguments) >= 4 else 0
+        return struct.pack("<II", 0, 0) + struct.pack("<I", challenge_seed(challenge))
     if (protocol, method) == (200, 11):  # a finished run is uploaded
         store_score(arguments)
         return struct.pack("<BBI", 0, 0, 0) + string("") + string("")
@@ -212,7 +223,6 @@ def call(protocol, method, arguments):
             5: struct.pack("<I", 0),                      # list
             7: b"",
             9: struct.pack("<5IB", 0, 0, 0, 0, 0, 0),     # 3 lists, 2 numbers, flag
-            10: struct.pack("<3I", 0, 0, 0),              # 2 lists, number
             11: struct.pack("<BBI", 0, 0, 0) + string("") + string(""),
             12: b"",
             13: b"",
