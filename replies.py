@@ -83,7 +83,7 @@ def call(protocol, method, arguments):
         # number, and a list. The row holds the level choice: world, mode, goal, limit.
         position = struct.unpack("<I", arguments[:4])[0] if len(arguments) >= 4 else 0
         world, mode, goal, limit = CHALLENGES.get(position, CHALLENGES[0])
-        row = (struct.pack("<I", 1000 + position) + string(PLAYER_NAME) + struct.pack("<QQ", 0, 0)
+        row = (struct.pack("<I", 101 + position)  # same id as the list entry + string(PLAYER_NAME) + struct.pack("<QQ", 0, 0)
                + struct.pack("<IIII", world, mode, 0, 0) + string("") + struct.pack("<I", 0)
                + struct.pack("<ff", goal, limit) + struct.pack("<Q", 0) + struct.pack("<5f", 0, 0, 0, 0, 0))
         return row + struct.pack("<I", 0) + struct.pack("<I", 0)
