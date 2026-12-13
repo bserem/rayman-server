@@ -138,6 +138,34 @@ Rows 4-16 without a note about being requested are shapes read from code only.
   board, "Your score 0.00 m", a tape-measure frame) and then sent 200/15 with
   args u32 0, u32 59, u32 0 (meaning not known). Whether the row layout is right
   is not confirmed: the room opens, that is all.
+- **A challenge is playable (verified on screen and in the log, 15:47):**
+  Daily, run, lums attack: "Collect 150 Lums as quickly as possible!", the
+  game started and the user finished it. What made it work, in order:
+  1. 200/14 list entry: (type = position, world f4, mode f5), see above.
+  2. 200/16 reply = ONE challenge row (no count), then a u32 **seconds left**
+     (the game stamps it with its clock; 0 shows "The Challenge is now over"),
+     then a list (we send empty). Row, from baff60/916990:
+     `u32 id, string name, u64, u64, u32 world, u32 mode, u32, u32, string,
+     u32, f32 goal, f32 limit, u64 ghost id, 5 x f32`. The game looks the level
+     up with (world, mode, position). The u64 at the end (we send a date) is
+     the **ghost id**: the game then downloads it.
+  3. The game sends 53/9 (UserStorage GetContentURL) with `u32 0x80000002,
+     u64 ghost id`. Reply is just `string url`; we point it at
+     http://onlineconfigservice.ubi.com/content/challenge (our web server).
+  4. The game GETs that URL. An empty 200 left it on "Please wait while the
+     challenge is downloading" (Cancel then crashed the game). **4096 zero
+     bytes were accepted** and the challenge started. The real format is not
+     known; replies.py `web()` serves it.
+  5. 200/15 (args 0, 59, 0, unknown) and 200/14 (again) follow; both are
+     answered with empty data for now.
+  Then: 200/10 when the player presses Play (arg = challenge id; we answer
+  `0,0,0`), 200/11 when the level ends (score upload, see below).
+- 200/11 request (seen once): `u32 challenge id, u8 0, f32 14.92, f32 64.23,
+  f32 -8.52, f32 0.019, u32 0x8e1c879b` after a finished Daily lums run. Which
+  float is the score is not known yet. We answer `0,0,0,"",""`.
+- The `3/0/5120` / `0/0/0` text under the painting is not the row's date.
+- The program reads an optional file `onlineconfighost.txt` ("Online config host
+  overload", at 5738b0). Not tried.
 - Old note, now explained: the wire has **no level, mode or seed**. Those are most likely local, from the
   game's config `competitionsLevels` / `competitionsModes` (read at 4e3c5f..72),
   so f1/f2/f3 may only index into them. The config lives inside `Bundle_PC.ipk`

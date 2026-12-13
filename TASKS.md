@@ -8,13 +8,13 @@ user a game restart.
 - [ ] Partly done (consumer is 4dfd90, see AGENTS.md). Still to find where the UI reads each field: which selects Daily / Weekly / Extreme, level, mode, goal, limit,
       seed, player count.
 - [x] Find where `competitionsLevels` and `competitionsModes` are indexed (see AGENTS.md).
-- [ ] Check what the paintings need before they show a level preview.
+- [x] Check what the paintings need before they show a level preview (real world and mode keys).
 - [ ] Prepare one test list that answers several unknowns in a single restart.
 
 ## 2. Make one challenge playable
-- [ ] Send a daily challenge with a known level, mode, goal and seed.
-- [ ] Note which requests follow when the player jumps into the painting
-      (4, 5, 9, 10, 15 are candidates) and give them real answers.
+- [x] Send a daily challenge with a known level, mode, goal and seed (Daily works; the other three not tried).
+- [x] Note which requests follow when the player jumps into the painting (16, 53/9, 15, 14, 10, 11; see AGENTS.md).
+- [ ] Give 200/10, 200/15 and 200/11 real answers; learn the download file format.
 - [ ] Confirm level, mode and seed in game with `rlcm.py`.
 
 ## 3. Daily and weekly rotation
