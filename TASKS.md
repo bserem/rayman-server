@@ -1,38 +1,32 @@
 # Next tasks
 
-Do the code reading first: each on-screen test of the challenge list costs the
-user a game restart.
+Each on-screen test of a new list costs a game restart; replies to 200/16, 53/9
+and the download reload live, so prefer changing those.
 
-## 1. Identify the challenge entry fields (method 14)
-- [x] Trace the record type of list `f8` field by field (see AGENTS.md).
-- [ ] Partly done (consumer is 4dfd90, see AGENTS.md). Still to find where the UI reads each field: which selects Daily / Weekly / Extreme, level, mode, goal, limit,
-      seed, player count.
-- [x] Find where `competitionsLevels` and `competitionsModes` are indexed (see AGENTS.md).
-- [x] Check what the paintings need before they show a level preview (real world and mode keys).
-- [ ] Prepare one test list that answers several unknowns in a single restart.
+## Done (verified in game)
+- Challenge list with real levels (type = position, world, mode), timers.
+- Opening a painting, downloading the file, "Play now!", playing the level.
+- Same level layout for every attempt: the seed is the last u32 of the 200/16 row.
+- Score upload (200/11) stored in `data/scores.json`; the room shows the best.
+- Daily/Weekly rotation from the game's own table (UTC midnight / Monday).
+- Played and working: Daily (run, lums), Daily Expert (goingup, distance),
+  Weekly Expert (run, lums).
 
-## 2. Make one challenge playable
-- [x] Send a daily challenge with a known level, mode, goal and seed (Daily works; the other three not tried).
-- [x] Note which requests follow when the player jumps into the painting (16, 53/9, 15, 14, 10, 11; see AGENTS.md).
-- [ ] Give 200/10, 200/15 and 200/11 real answers; learn the download file format.
-- [ ] Confirm level, mode and seed in game with `rlcm.py`.
+## 1. Try the rest
+- [ ] Open and play the Weekly painting, and other (world, mode) pairs as they
+      come up in the rotation (shaolin, drc castle, spikyroad lums/time).
+- [ ] Modes 3, 4, 5 are left out of `LEVELS`; try them one at a time.
+- [ ] Find what the other three floats of the 200/11 upload mean, and what the
+      other four trailing floats of the 200/16 row do.
 
-## 3. Daily and weekly rotation
-- [ ] Derive each challenge from the date (same all day, new the next day).
-- [ ] Set `seconds_left` to the real time until rollover.
-- [ ] Pick sensible goals and limits per mode.
-
-## 4. Scores and leaderboard
-- [x] Identify the score upload request (200/11) and store scores in `data/scores.json`; the room shows the best time.
-- [ ] Return them as the leaderboard, with the player's rank.
-
-## 5. Tidy up
+## 2. Tidy up
 - [ ] A single start/stop script (redirect, mod swap, server).
-- [ ] Replace the test entries in `replies.py`.
+- [ ] Learn the format of the downloaded file (now 4096 zero bytes; empty hangs
+      the game and Cancel crashes it). Probably a ghost.
+- [ ] Try `onlineconfighost.txt` (the program reads it) instead of /etc/hosts.
 - [ ] Answer unknown requests safely and keep logging them.
+- [ ] Faster game start (see the slow start note; the user paused this).
 
-## First session checklist
-1. `git log --oneline` and read `AGENTS.md`.
-2. `python3 -I tools/test_server.py . /tmp`
-3. `python3 -I tools/exe.py dis`
-4. Start on task 1. Nothing needs to be running yet.
+## 3. Leaderboard (lowest priority)
+- [ ] Decode the lists in 200/15 (args 0, 59, 0), 200/9 (arg 1) and the third
+      list of 200/16; show other players' scores (only the player exists here).
