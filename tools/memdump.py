@@ -6,7 +6,8 @@
 Follows the pointer at 0xee7868 (+0x1c) to the config object, then writes the
 `competitionsModes` records (0x248 bytes each, count at +0x1cc, data at +0x1d0)
 and `competitionsLevels` records (0xa4 bytes each, count +0x1e0, data +0x1e4)
-to data/memdump.txt, each as a key, words and text. The output is the game's
+to data/memdump.txt, each as a key, words and text, then the challenge list
+entries the game holds (root +0x3e0 count, +0x3e4 data). The output is the game's
 data: do not commit it.
 """
 import os
@@ -69,7 +70,15 @@ def main():
                         continue
                     if len(s) >= 3 and all(32 <= c < 127 for c in s):
                         out.write(f"  -> {w:x}: {s.decode()}\n")
+    # the challenge list as the game stored it (0x64 bytes per entry, see AGENTS.md)
+    count, data = u32(root + 0x3E0), u32(root + 0x3E4)
+    out.write(f"\n## entries: {count} of 0x64 at {data:x}\n")
+    for i in range(min(count, 16)):
+        words = struct.unpack("<25I", read(data + i * 0x64, 0x64))
+        out.write(f"[{i}] " + " ".join(f"{w:08x}" for w in words) + "\n")
+    out.write("\n## root +0x538..0x548: " + " ".join(f"{u32(root + o):08x}" for o in range(0x538, 0x548, 4)) + "\n")
     out.close()
+    print("entries", count, hex(data))
     print("written", OUT)
 
 
