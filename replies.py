@@ -70,6 +70,11 @@ def call(protocol, method, arguments):
                    + struct.pack("<??", False, False) + string("") + string("") + string("en")
                    + struct.pack("<I", 0))  # no external accounts
         return account + struct.pack("<?", True)  # the account exists
+    if (protocol, method) == (53, 9):  # UserStorage GetContentURL
+        # The game wants to download a file (a challenge or ghost) keyed by the
+        # row's date. Layout is a guess (one URL string); the point is to see what
+        # it asks for on our web server.
+        return string("http://onlineconfigservice.ubi.com/content/challenge")
     # Protocol 200 is Rayman's own "OLSStorage" service (17 methods). Layouts
     # here were read from the game's code.
     if (protocol, method) == (200, 1):  # LoadVersion
