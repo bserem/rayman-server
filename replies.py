@@ -77,7 +77,7 @@ def call(protocol, method, arguments):
         row = (struct.pack("<I", PLAYER_PID) + string(PLAYER_NAME) + struct.pack("<QQ4I", 0, 0, 0, 0, 0, 0)
                + string("") + struct.pack("<Iff", 0, 0.0, 0.0) + struct.pack("<Q", 0)
                + struct.pack("<5f", 0, 0, 0, 0, 0))
-        return struct.pack("<I", 1) + row + struct.pack("<I", 1) + struct.pack("<I", 0)
+        return struct.pack("<I", 1) + row + struct.pack("<I", 2) + struct.pack("<I", 0)  # 2: test value, see AGENTS.md
     # Not requested yet. Shapes are from the game's code, contents are empty.
     if protocol == 200:
         empty = {
