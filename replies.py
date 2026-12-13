@@ -54,18 +54,20 @@ def load_scores():
 
 
 def store_score(arguments):
-    """200/11: the game uploads a finished run. Layout seen twice: u32 challenge
-    id, u8, then four floats (the first is the score: 7.35 for a 7 second run),
-    then a u32. The other three floats are not identified."""
+    """200/11: the game uploads a run. Layout (4 uploads): u32 challenge id, u8
+    completed flag (1 after finishing the level), f32 score (the time in seconds:
+    34.15 for a 34"14 run), 3 more floats (zero when completed, progress numbers
+    when not, not identified), u32 constant."""
     if len(arguments) < 25:
         return
     challenge, flag, score, b, c, d, tail = struct.unpack_from("<IB4fI", arguments, 0)
     scores = load_scores()
     entry = scores.setdefault(str(challenge), {"best": None, "runs": []})
-    entry["runs"].append({"time": time.time(), "score": score, "floats": [b, c, d], "tail": tail})
-    mode = CHALLENGES.get((challenge - 1000) % 4, CHALLENGES[0])[1]
-    better = min if mode in LOWER_IS_BETTER else max
-    entry["best"] = score if entry["best"] is None else better(entry["best"], score)
+    entry["runs"].append({"time": time.time(), "completed": bool(flag), "score": score, "floats": [b, c, d], "tail": tail})
+    if flag:  # only finished runs count (an unfinished run sends flag 0 and progress numbers)
+        mode = CHALLENGES.get((challenge - 1000) % 4, CHALLENGES[0])[1]
+        better = min if mode in LOWER_IS_BETTER else max
+        entry["best"] = score if entry["best"] is None else better(entry["best"], score)
     if not scores_path():
         return
     os.makedirs(DATA_DIR, exist_ok=True)

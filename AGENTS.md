@@ -160,9 +160,13 @@ Rows 4-16 without a note about being requested are shapes read from code only.
      answered with empty data for now.
   Then: 200/10 when the player presses Play (arg = challenge id; we answer
   `0,0,0`), 200/11 when the level ends (score upload, see below).
-- 200/11 request (seen once): `u32 challenge id, u8 0, f32 14.92, f32 64.23,
-  f32 -8.52, f32 0.019, u32 0x8e1c879b` after a finished Daily lums run. Which
-  float is the score is not known yet. We answer `0,0,0,"",""`.
+- 200/11 request (score upload, 4 uploads seen, Daily lums attack):
+  `u32 challenge id, u8 completed, f32 score, f32, f32, f32, u32 0x8e1c879b`.
+  Verified: a 34"14 run that finished the level sent completed=1, score 34.1497
+  and three zero floats. Unfinished runs sent completed=0 and nonzero floats
+  (e.g. 14.92 s / 64.2 / -8.5, 7.35 s / 24.4 / -8.5, 48.5 s / 388.9 / -14.4; the
+  user had 144 of 150 lums in the last one). We answer `0,0,0,"",""` and
+  store runs in data/scores.json (replies.py store_score).
 - The `3/0/5120` / `0/0/0` text under the painting is not the row's date.
 - The program reads an optional file `onlineconfighost.txt` ("Online config host
   overload", at 5738b0). Not tried.
