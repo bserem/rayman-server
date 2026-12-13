@@ -66,9 +66,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             # The game only Base64-encodes these bytes and passes them on.
             token = list(b"local-rayman-server-token")
             status, body = 200, json.dumps({"LogInAndGetResult": {"Token": token}}).encode()
+        elif self.path.startswith("/content/"):
+            # Files the game downloads (UserStorage); answered by replies.py, which reloads live.
+            status, body = replies().web(self.path)
         else:
             status, body = 404, b""
-        log(f"    -> {status}")
+        log(f"    -> {status}, {len(body)} bytes")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))

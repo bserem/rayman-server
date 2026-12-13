@@ -49,6 +49,14 @@ def competition(identifier, world, mode, seconds_left, players=0, rank=0):
             + struct.pack("<IIII", world, mode, rank, seconds_left) + empty_list + struct.pack("<I", 0))
 
 
+def web(path):
+    """Answer a download from our web server: (status, body)."""
+    if path.startswith("/content/challenge"):
+        # Experiment: an empty file. The format is not known yet.
+        return 200, b""
+    return 404, b""
+
+
 def call(protocol, method, arguments):
     """Return the result bytes of a method, or None if it is not supported."""
     if protocol == SIMPLE_AUTH and method in (2, 4):  # LoginWithToken, Login
