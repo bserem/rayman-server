@@ -139,7 +139,8 @@ def competition(identifier, world, mode, seconds_left, players=0, rank=0):
     not yet confirmed on screen."""
     empty_list = struct.pack("<I", 0)
     return (struct.pack("<II", identifier, players) + empty_list
-            + struct.pack("<IIII", world, mode, rank, seconds_left) + empty_list + struct.pack("<I", 0))
+            + struct.pack("<IIII", world, mode, rank, seconds_left) + empty_list
+            + struct.pack("<I", challenge_seed(identifier)))  # last number: a guess, the seed
 
 
 def web(path):
