@@ -22,26 +22,75 @@ def string(text):
 RUN, SPIKYROAD, GOINGUP, CASTLE, SHAOLIN = 0x7C857D5D, 0x66D13E77, 0x1CE567C2, 0x51336C3A, 0xFEB74F1A
 
 
-# What the game's own table offers per position (0 Daily, 1 Weekly, 2 Daily Expert,
-# 3 Weekly Expert): (world, mode, goal, limit), read from its memory. Only modes 0
-# (as far as you can), 1 (grab them quickly) and 2 (get there quickly) are used.
-# Verified by playing: position 0 run/1, position 2 goingup/0. The rest is untried.
+# Everything the game's own table offers per position (0 Daily, 1 Weekly, 2 Daily
+# Expert, 3 Weekly Expert): (world, mode, goal, limit), read from its memory (tools/memdump.py).
+# Modes: 0 as far as you can, 1 grab them quickly, 2 get there quickly, 4 and 5 are
+# the Dojo's. Verified by playing: position 0 run/1, position 2 goingup/0, position 3
+# run/1. The rest is untried.
 LEVELS = {
-    0: [(RUN, 0, -1.0, 30.0), (RUN, 1, 150.0, 180.0), (RUN, 2, 250.0, 180.0),
-        (SPIKYROAD, 0, -1.0, 30.0), (SPIKYROAD, 1, 150.0, 180.0), (SPIKYROAD, 2, 250.0, 180.0),
-        (CASTLE, 0, -1.0, 30.0), (SHAOLIN, 1, 200.0, 180.0)],
-    1: [(RUN, 0, -1.0, 30.0), (RUN, 1, 200.0, 180.0), (RUN, 2, 300.0, 180.0),
-        (SPIKYROAD, 0, -1.0, 30.0), (SPIKYROAD, 1, 200.0, 180.0), (SPIKYROAD, 2, 300.0, 180.0),
-        (CASTLE, 0, -1.0, 30.0), (SHAOLIN, 1, 250.0, 180.0)],
-    2: [(RUN, 0, -1.0, 30.0), (RUN, 1, 200.0, 180.0), (RUN, 2, 300.0, 180.0),
-        (SPIKYROAD, 0, -1.0, 30.0), (SPIKYROAD, 1, 200.0, 180.0), (SPIKYROAD, 2, 300.0, 180.0),
-        (GOINGUP, 0, -1.0, 30.0), (GOINGUP, 2, 250.0, 180.0),
-        (CASTLE, 0, -1.0, 20.0), (CASTLE, 1, 150.0, 180.0), (SHAOLIN, 1, 250.0, 180.0)],
-    3: [(RUN, 0, -1.0, 30.0), (RUN, 1, 250.0, 180.0), (RUN, 2, 350.0, 180.0),
-        (SPIKYROAD, 0, -1.0, 30.0), (SPIKYROAD, 1, 250.0, 180.0), (SPIKYROAD, 2, 350.0, 180.0),
-        (GOINGUP, 0, -1.0, 30.0), (GOINGUP, 2, 300.0, 180.0),
-        (CASTLE, 0, -1.0, 30.0), (CASTLE, 1, 200.0, 180.0), (SHAOLIN, 1, 300.0, 180.0)],
+    0: [
+        (RUN, 0, -1.0, 30.0),
+        (RUN, 1, 150.0, 180.0),
+        (RUN, 2, 250.0, 180.0),
+        (SPIKYROAD, 0, -1.0, 30.0),
+        (SPIKYROAD, 1, 150.0, 180.0),
+        (SPIKYROAD, 2, 250.0, 180.0),
+        (CASTLE, 0, -1.0, 30.0),
+        (SHAOLIN, 1, 200.0, 180.0),
+        (SHAOLIN, 5, 60.0, 5.0),
+    ],
+    1: [
+        (RUN, 0, -1.0, 30.0),
+        (RUN, 1, 200.0, 180.0),
+        (RUN, 2, 300.0, 180.0),
+        (SPIKYROAD, 0, -1.0, 30.0),
+        (SPIKYROAD, 1, 200.0, 180.0),
+        (SPIKYROAD, 2, 300.0, 180.0),
+        (CASTLE, 0, -1.0, 30.0),
+        (SHAOLIN, 1, 250.0, 180.0),
+        (SHAOLIN, 5, 60.0, 5.0),
+    ],
+    2: [
+        (RUN, 0, -1.0, 30.0),
+        (RUN, 1, 200.0, 180.0),
+        (RUN, 2, 300.0, 180.0),
+        (SPIKYROAD, 0, -1.0, 30.0),
+        (SPIKYROAD, 1, 200.0, 180.0),
+        (SPIKYROAD, 2, 300.0, 180.0),
+        (GOINGUP, 0, -1.0, 30.0),
+        (GOINGUP, 2, 250.0, 180.0),
+        (CASTLE, 0, -1.0, 20.0),
+        (CASTLE, 1, 150.0, 180.0),
+        (SHAOLIN, 4, -1.0, 5.0),
+        (SHAOLIN, 1, 250.0, 180.0),
+        (SHAOLIN, 5, 60.0, 5.0),
+    ],
+    3: [
+        (RUN, 0, -1.0, 30.0),
+        (RUN, 1, 250.0, 180.0),
+        (RUN, 2, 350.0, 180.0),
+        (SPIKYROAD, 0, -1.0, 30.0),
+        (SPIKYROAD, 1, 250.0, 180.0),
+        (SPIKYROAD, 2, 350.0, 180.0),
+        (GOINGUP, 0, -1.0, 30.0),
+        (GOINGUP, 2, 300.0, 180.0),
+        (CASTLE, 0, -1.0, 30.0),
+        (CASTLE, 1, 200.0, 180.0),
+        (SHAOLIN, 4, -1.0, 5.0),
+        (SHAOLIN, 1, 300.0, 180.0),
+        (SHAOLIN, 5, 60.0, 5.0),
+    ],
 }
+
+
+def rotation(position):
+    """The options of a position with the worlds taking turns, so that two days in
+    a row are never the same world (until a world runs out of modes)."""
+    worlds = {}
+    for option in LEVELS[position]:
+        worlds.setdefault(option[0], []).append(option)
+    rounds = max(len(options) for options in worlds.values())
+    return [options[i] for i in range(rounds) for options in worlds.values() if i < len(options)]
 
 
 def period(position, now=None):
@@ -61,8 +110,9 @@ def seconds_left(position, now=None):
 
 def challenge_for(position, which=None):
     """(world, mode, goal, limit) of a position; `which` is the period."""
-    options = LEVELS[position]
-    return options[(period(position) if which is None else which) % len(options)]
+    options = rotation(position)
+    # the offset keeps the four paintings of one day from showing the same level
+    return options[((period(position) if which is None else which) + 5 * position) % len(options)]
 
 
 def challenge_id(position):

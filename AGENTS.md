@@ -188,6 +188,12 @@ Rows 4-16 without a note about being requested are shapes read from code only.
   ("still loading") before; the 200/10 reply number, the list entry's last
   number and the download file are NOT the seed. replies.py sends
   `challenge_seed(id)`, the same for every attempt of a challenge.
+- **Which levels exist (bundle index, read from Bundle_PC.ipk's first 3.7 MB):**
+  the only challenge generators (`.isg`) are run, spikyroad, goingup, drc_castle
+  and shaolin, plus unusable scenes `challenge_goingdown[_web]`. Campaign levels
+  (Mount Olympus etc.) are not challenges and cannot be started by the server.
+  `replies.LEVELS` holds every (world, mode) row of the game's table; `rotation()`
+  makes the worlds take turns so two days in a row differ.
 - Old note, now explained: the wire has **no level, mode or seed**. Those are most likely local, from the
   game's config `competitionsLevels` / `competitionsModes` (read at 4e3c5f..72),
   so f1/f2/f3 may only index into them. The config lives inside `Bundle_PC.ipk`
