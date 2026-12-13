@@ -23,6 +23,13 @@ def request(seq, protocol, method):
     body = head + struct.pack("<II", seq, method)
     assert send(type=s.STREAM, sequence=seq, fragment=0, payload=struct.pack("<I", len(body)) + body)["flags"] & 1
     return s.parse(u.recv(2000))["payload"]
+# layouts of the painting replies (read from the game's code; a wrong size shifts every field)
+sys.path.insert(0, src); import replies
+row = replies.call(200, 16, struct.pack("<I", 0))
+assert len(row) == 96 and struct.unpack_from("<I", row, 0)[0] == 101, "method 16 row"
+assert row[4:6] == b"\x07\x00" and row[6:13] == b"Player\0", "method 16 name"
+assert struct.unpack_from("<II", row, 29) == (replies.RUN, 1), "method 16 world"
+assert len(replies.call(200, 14, b"")) == 4 + 4 * 36, "method 14 entries"
 send(type=s.CONNECT, sequence=1, conn=5)
 r = request(2, 16, 2); assert r[4] == 16 and r[5] == 1 and struct.unpack_from("<IIII", r, 6) == (2, 0x8002, 0x10001, 1000)
 assert request(3, 200, 1)[4:8] == b"\x7f\xc8\x00\x01"
