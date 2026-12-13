@@ -1,6 +1,7 @@
 """What the server answers. The running server reloads this file when it changes,
 so edits apply without restarting the server or the game."""
 import struct
+import time
 
 GAME_PORT = 21126
 SIMPLE_AUTH, SECURE_CONNECTION, ACCOUNT, TRACKING = 16, 11, 29, 36
@@ -24,6 +25,14 @@ CHALLENGES = {0: (RUN, 1, 150.0, 180.0),        # Daily: lums attack
               1: (SPIKYROAD, 0, -1.0, 30.0),    # Weekly: as far as you can
               2: (GOINGUP, 0, -1.0, 30.0),      # Daily Expert
               3: (SHAOLIN, 4, -1.0, 5.0)}       # Weekly Expert
+
+
+def packed_date():
+    """Today as the game packs dates (read from its code at 7af7a0): the low 17
+    bits are seconds in the day, then 5 bits day, 4 bits month, 14 bits year."""
+    now = time.gmtime()
+    seconds = now.tm_hour * 3600 + now.tm_min * 60 + now.tm_sec
+    return seconds | (now.tm_mday << 17) | (now.tm_mon << 22) | (now.tm_year << 26)
 
 
 def competition(identifier, world, mode, seconds_left, players=0, rank=0):
@@ -86,7 +95,7 @@ def call(protocol, method, arguments):
         row = (struct.pack("<I", 101 + position) + string(PLAYER_NAME)  # same id as the list entry
                 + struct.pack("<QQ", 0, 0)
                + struct.pack("<IIII", world, mode, 0, 0) + string("") + struct.pack("<I", 0)
-               + struct.pack("<ff", goal, limit) + struct.pack("<Q", 0) + struct.pack("<5f", 0, 0, 0, 0, 0))
+               + struct.pack("<ff", goal, limit) + struct.pack("<Q", packed_date()) + struct.pack("<5f", 0, 0, 0, 0, 0))
         return row + struct.pack("<I", 0) + struct.pack("<I", 0)
     # Not requested yet. Shapes are from the game's code, contents are empty.
     if protocol == 200:
