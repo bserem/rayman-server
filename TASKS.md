@@ -23,7 +23,7 @@ user a game restart.
 - [ ] Pick sensible goals and limits per mode.
 
 ## 4. Scores and leaderboard
-- [ ] Identify the score upload request and store scores in `data/`.
+- [x] Identify the score upload request (200/11) and store scores in `data/scores.json`; the room shows the best time.
 - [ ] Return them as the leaderboard, with the player's rank.
 
 ## 5. Tidy up

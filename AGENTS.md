@@ -167,6 +167,9 @@ Rows 4-16 without a note about being requested are shapes read from code only.
   (e.g. 14.92 s / 64.2 / -8.5, 7.35 s / 24.4 / -8.5, 48.5 s / 388.9 / -14.4; the
   user had 144 of 150 lums in the last one). We answer `0,0,0,"",""` and
   store runs in data/scores.json (replies.py store_score).
+- **Score display (verified, 15:56):** the first of the five floats at the end of
+  the 200/16 row is the player's best score; with 34.15 the room shows "Your
+  score 0'34"14". The other four floats are not identified.
 - The `3/0/5120` / `0/0/0` text under the painting is not the row's date.
 - The program reads an optional file `onlineconfighost.txt` ("Online config host
   overload", at 5738b0). Not tried.
