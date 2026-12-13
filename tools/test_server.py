@@ -28,8 +28,13 @@ sys.path.insert(0, src); import replies
 row = replies.call(200, 16, struct.pack("<I", 0))
 assert len(row) == 96 and struct.unpack_from("<I", row, 0)[0] == replies.challenge_id(0), "method 16 row"
 assert row[4:6] == b"\x07\x00" and row[6:13] == b"Player\0", "method 16 name"
-assert struct.unpack_from("<II", row, 29) == (replies.RUN, 1), "method 16 world"
+assert struct.unpack_from("<II", row, 29) == replies.challenge_for(0)[:2], "method 16 world"
 assert len(replies.call(200, 14, b"")) == 4 + 4 * 36, "method 14 entries"
+# rotation: a full week left at Monday 00:00 UTC, one second before it a single second
+monday = 1797206400
+assert time.gmtime(monday).tm_wday == 0 and replies.seconds_left(1, monday) == 604800 and replies.seconds_left(1, monday - 1) == 1
+assert replies.seconds_left(0, monday) == 86400 and replies.period(1, monday - 1) != replies.period(1, monday)
+assert all(replies.challenge_id(p) % 4 == (p + 1000) % 4 for p in range(4)), "ids carry their position"
 send(type=s.CONNECT, sequence=1, conn=5)
 r = request(2, 16, 2); assert r[4] == 16 and r[5] == 1 and struct.unpack_from("<IIII", r, 6) == (2, 0x8002, 0x10001, 1000)
 assert request(3, 200, 1)[4:8] == b"\x7f\xc8\x00\x01"
@@ -45,3 +50,4 @@ open(f, "w").write(t)
 srv.terminate(); srv.wait(); srv = start()
 assert request(7, 16, 2)[5] == 1
 srv.terminate(); print("ALL CHECKS PASSED")
+

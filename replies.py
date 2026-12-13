@@ -22,19 +22,54 @@ def string(text):
 RUN, SPIKYROAD, GOINGUP, CASTLE, SHAOLIN = 0x7C857D5D, 0x66D13E77, 0x1CE567C2, 0x51336C3A, 0xFEB74F1A
 
 
-# What each list position offers: (world, mode, goal, limit), as in the game's table.
-CHALLENGES = {0: (RUN, 1, 150.0, 180.0),        # Daily: lums attack
-              1: (SPIKYROAD, 0, -1.0, 30.0),    # Weekly: as far as you can
-              2: (GOINGUP, 0, -1.0, 30.0),      # Daily Expert
-              3: (SHAOLIN, 4, -1.0, 5.0)}       # Weekly Expert
+# What the game's own table offers per position (0 Daily, 1 Weekly, 2 Daily Expert,
+# 3 Weekly Expert): (world, mode, goal, limit), read from its memory. Only modes 0
+# (as far as you can), 1 (grab them quickly) and 2 (get there quickly) are used.
+# Verified by playing: position 0 run/1, position 2 goingup/0. The rest is untried.
+LEVELS = {
+    0: [(RUN, 0, -1.0, 30.0), (RUN, 1, 150.0, 180.0), (RUN, 2, 250.0, 180.0),
+        (SPIKYROAD, 0, -1.0, 30.0), (SPIKYROAD, 1, 150.0, 180.0), (SPIKYROAD, 2, 250.0, 180.0),
+        (CASTLE, 0, -1.0, 30.0), (SHAOLIN, 1, 200.0, 180.0)],
+    1: [(RUN, 0, -1.0, 30.0), (RUN, 1, 200.0, 180.0), (RUN, 2, 300.0, 180.0),
+        (SPIKYROAD, 0, -1.0, 30.0), (SPIKYROAD, 1, 200.0, 180.0), (SPIKYROAD, 2, 300.0, 180.0),
+        (CASTLE, 0, -1.0, 30.0), (SHAOLIN, 1, 250.0, 180.0)],
+    2: [(RUN, 0, -1.0, 30.0), (RUN, 1, 200.0, 180.0), (RUN, 2, 300.0, 180.0),
+        (SPIKYROAD, 0, -1.0, 30.0), (SPIKYROAD, 1, 200.0, 180.0), (SPIKYROAD, 2, 300.0, 180.0),
+        (GOINGUP, 0, -1.0, 30.0), (GOINGUP, 2, 250.0, 180.0),
+        (CASTLE, 0, -1.0, 20.0), (CASTLE, 1, 150.0, 180.0), (SHAOLIN, 1, 250.0, 180.0)],
+    3: [(RUN, 0, -1.0, 30.0), (RUN, 1, 250.0, 180.0), (RUN, 2, 350.0, 180.0),
+        (SPIKYROAD, 0, -1.0, 30.0), (SPIKYROAD, 1, 250.0, 180.0), (SPIKYROAD, 2, 350.0, 180.0),
+        (GOINGUP, 0, -1.0, 30.0), (GOINGUP, 2, 300.0, 180.0),
+        (CASTLE, 0, -1.0, 30.0), (CASTLE, 1, 200.0, 180.0), (SHAOLIN, 1, 300.0, 180.0)],
+}
+
+
+def period(position, now=None):
+    """Which day (positions 0, 2) or week (positions 1, 3, starting Monday, UTC)
+    it is: the challenge stays the same for that long."""
+    days = int((time.time() if now is None else now) // 86400)
+    return days if position in (0, 2) else (days + 3) // 7
+
+
+def seconds_left(position, now=None):
+    """Seconds until the next UTC midnight (daily) or Monday 00:00 UTC (weekly)."""
+    now = time.time() if now is None else now
+    days = int(now // 86400)
+    end = (days + 1) if position in (0, 2) else ((days + 3) // 7 + 1) * 7 - 3
+    return max(1, int(end * 86400 - now))
+
+
+def challenge_for(position, which=None):
+    """(world, mode, goal, limit) of a position; `which` is the period."""
+    options = LEVELS[position]
+    return options[(period(position) if which is None else which) % len(options)]
 
 
 def challenge_id(position):
-    """Identifier of the challenge at a list position. The game forgets what it
-    learned about a challenge when this changes, so it changes once a day (UTC).
-    Positions 0..3 are Daily, Weekly, Daily Expert, Weekly Expert; for now every
-    position changes daily."""
-    return (int(time.time()) // 86400) * 4 + position + 1000
+    """Identifier of the challenge at a position: it changes when the day (or
+    week) does, which is when the game forgets what it knew. Its remainder
+    modulo 4 is the position."""
+    return period(position) * 4 + position + 1000
 
 
 DATA_DIR = None  # set by server.py after loading: the folder for logs and scores
@@ -65,7 +100,8 @@ def store_score(arguments):
     entry = scores.setdefault(str(challenge), {"best": None, "runs": []})
     entry["runs"].append({"time": time.time(), "completed": bool(flag), "score": score, "floats": [b, c, d], "tail": tail})
     if flag:  # only finished runs count (an unfinished run sends flag 0 and progress numbers)
-        mode = CHALLENGES.get((challenge - 1000) % 4, CHALLENGES[0])[1]
+        position = (challenge - 1000) % 4
+        mode = challenge_for(position, (challenge - 1000) // 4)[1]
         better = min if mode in LOWER_IS_BETTER else max
         entry["best"] = score if entry["best"] is None else better(entry["best"], score)
     if not scores_path():
@@ -150,24 +186,25 @@ def call(protocol, method, arguments):
         return struct.pack("<4H?", 0, 0, 0, 0, False)  # four numbers and a flag
     if (protocol, method) == (200, 14):  # the challenge list
         # Test: one level per type, all combinations that exist in the game's table.
-        entries = [competition(challenge_id(0), RUN, 1, 3600, players=5),         # Daily: lums attack
-                   competition(challenge_id(1), SPIKYROAD, 0, 7200, players=5),   # Weekly: as far as you can
-                   competition(challenge_id(2), GOINGUP, 0, 3600, players=5),     # Daily Expert
-                   competition(challenge_id(3), SHAOLIN, 4, 7200, players=5)]     # Weekly Expert
+        entries = []
+        for position in range(4):
+            world, mode, goal, limit = challenge_for(position)
+            entries.append(competition(challenge_id(position), world, mode, seconds_left(position), players=5))
         return struct.pack("<I", len(entries)) + b"".join(entries)
     if (protocol, method) == (200, 16):  # opening a painting: challenge row, number, list
         # The argument is the entry's position (0 Daily .. 3 Weekly Expert). The
         # reply is ONE row (no count in front; read from baff60 and 916990), a
         # number, and a list. The row holds the level choice: world, mode, goal, limit.
         position = struct.unpack("<I", arguments[:4])[0] if len(arguments) >= 4 else 0
-        world, mode, goal, limit = CHALLENGES.get(position, CHALLENGES[0])
+        position = position % 4
+        world, mode, goal, limit = challenge_for(position)
         best = best_score(challenge_id(position))
         row = (struct.pack("<I", challenge_id(position)) + string(PLAYER_NAME)  # same id as the list entry
                 + struct.pack("<QQ", 0, 0)
                + struct.pack("<IIII", world, mode, 0, 0) + string("") + struct.pack("<I", 0)
                + struct.pack("<ff", goal, limit) + struct.pack("<Q", packed_date()) + struct.pack("<5f", best or 0.0, 0, 0, 0, 0))
         # The number after the row is stored with the game's clock: seconds left (0 = "over").
-        return row + struct.pack("<I", 3600) + struct.pack("<I", 0)
+        return row + struct.pack("<I", seconds_left(position)) + struct.pack("<I", 0)
     # Not requested yet. Shapes are from the game's code, contents are empty.
     if protocol == 200:
         empty = {

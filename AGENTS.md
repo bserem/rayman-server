@@ -173,6 +173,14 @@ Rows 4-16 without a note about being requested are shapes read from code only.
 - The `3/0/5120` / `0/0/0` text under the painting is not the row's date.
 - The program reads an optional file `onlineconfighost.txt` ("Online config host
   overload", at 5738b0). Not tried.
+- **Rotation (replies.py LEVELS, period, seconds_left, challenge_id):** the
+  game's table has, per type 0..3, many (world, mode) pairs. We rotate through
+  those with modes 0, 1, 2: Daily and Daily Expert change at UTC midnight,
+  Weekly and Weekly Expert on Monday 00:00 UTC; seconds left counts down to
+  that. The id is `period * 4 + position + 1000`. Verified by playing before
+  rotation existed: position 0 run/mode 1 (lums, 34"14) and position 2
+  goingup/mode 0 (distance, 140.0 m, completed flag 1; two unfinished tries sent
+  flag 0). Not yet tried: the weekly paintings and any other (world, mode).
 - Old note, now explained: the wire has **no level, mode or seed**. Those are most likely local, from the
   game's config `competitionsLevels` / `competitionsModes` (read at 4e3c5f..72),
   so f1/f2/f3 may only index into them. The config lives inside `Bundle_PC.ipk`
