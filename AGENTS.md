@@ -106,8 +106,21 @@ Rows 4-16 without a note about being requested are shapes read from code only.
 - Result: Daily and Weekly showed "39 minutes left"; Extreme showed
   "2 players ... challenge". Paintings stay blank. Which entry or field drives
   each painting is **not** known.
-- The record type of f8 is not traced yet (readers near 90d9e0 / 90e970 / 90e990).
-- The consumer is at 58bfa0: one 0xb8-byte object per entry (copy at 58c100).
+- f8 record (wire, read at bb00c0, **read from code, not yet seen on screen**):
+  `u32, string, u64, u32, u32, u32, u32, f32` (looks like a score row: id, name,
+  u64, four numbers, float). The game copies them into 0x38-byte rows.
+- Consumer (read from code): the event handler at 4c9d90 creates the request
+  (factory 58bdf0, object 0xa8 bytes). The reply callback is **4dfd90**; it
+  copies the list (4de350) into an array of 0x64-byte objects (at +0x3e4 of the
+  owner). Mapping wire -> object: f1 -> +0 (a change resets the entry),
+  f2 -> +4, f3 -> list at +0x1c, f4/f5/f6 -> +0x30/+0x34/+0x38, f7 (seconds
+  left) -> +0x3c, f8 -> rows at +0x48, f9 -> +0x5c.
+- 4c8c50(f6, f2) turns (f6, f2) into a tier 0..3 using 95/50/10/1 percent of f2:
+  f2 is probably the number of players and f6 the player's rank (cup tier).
+- The wire has **no level, mode or seed**. Those are most likely local, from the
+  game's config `competitionsLevels` / `competitionsModes` (read at 4e3c5f..72),
+  so f1/f2/f3 may only index into them. The config lives inside `Bundle_PC.ipk`
+  (5.6 GB); no extractor exists here yet.
 
 ## Clues for the missing fields
 

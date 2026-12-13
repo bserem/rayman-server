@@ -4,9 +4,8 @@ Do the code reading first: each on-screen test of the challenge list costs the
 user a game restart.
 
 ## 1. Identify the challenge entry fields (method 14)
-- [ ] Trace the record type of list `f8` field by field.
-- [ ] Follow the consumer (58bfa0, copy 58c100) to every place each field is
-      read: which selects Daily / Weekly / Extreme, level, mode, goal, limit,
+- [x] Trace the record type of list `f8` field by field (see AGENTS.md).
+- [ ] Partly done (consumer is 4dfd90, see AGENTS.md). Still to find where the UI reads each field: which selects Daily / Weekly / Extreme, level, mode, goal, limit,
       seed, player count.
 - [ ] Find where `competitionsLevels` and `competitionsModes` are indexed.
 - [ ] Check what the paintings need before they show a level preview.
