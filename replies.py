@@ -60,8 +60,9 @@ def competition(identifier, world, mode, seconds_left, players=0, rank=0):
 def web(path):
     """Answer a download from our web server: (status, body)."""
     if path.startswith("/content/challenge"):
-        # Experiment: an empty file. The format is not known yet.
-        return 200, b""
+        # Experiment: 4096 zero bytes. The format is not known yet. An empty file
+        # left the game on "Please wait while the challenge is downloading".
+        return 200, bytes(4096)
     return 404, b""
 
 
