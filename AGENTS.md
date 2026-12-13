@@ -126,6 +126,11 @@ Rows 4-16 without a note about being requested are shapes read from code only.
   66d13e77, goingup 1ce567c2, drc castle 51336c3a, shaolin feb74f1a. Not every
   (type, world, mode) exists; expert-only worlds: goingup, castle, shaolin mode 4.
   Seed source is still unknown (maybe f1).
+- **Verified on screen (screenshot 20261213144637):** with real world keys and
+  modes, the Daily and Daily Expert paintings (X-TREM badge) show level
+  previews and "59 minutes left" (seconds_left 3600). Only two paintings were on
+  that screen; the weekly pair was not looked at. Which level each picture is
+  was not identified.
 - Old note, now explained: the wire has **no level, mode or seed**. Those are most likely local, from the
   game's config `competitionsLevels` / `competitionsModes` (read at 4e3c5f..72),
   so f1/f2/f3 may only index into them. The config lives inside `Bundle_PC.ipk`
