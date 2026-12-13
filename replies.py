@@ -27,6 +27,13 @@ CHALLENGES = {0: (RUN, 1, 150.0, 180.0),        # Daily: lums attack
               3: (SHAOLIN, 4, -1.0, 5.0)}       # Weekly Expert
 
 
+def challenge_id(position):
+    """Identifier of the challenge at a list position. The game forgets what it
+    learned about a challenge when this changes. Test version: changes every 10
+    seconds, so each visit looks new. A real one would change once a day."""
+    return (int(time.time()) // 10 % 100000) * 4 + position + 1000
+
+
 def packed_date():
     """Today as the game packs dates (read from its code at 7af7a0): the low 17
     bits are seconds in the day, then 5 bits day, 4 bits month, 14 bits year."""
@@ -94,10 +101,10 @@ def call(protocol, method, arguments):
         return struct.pack("<4H?", 0, 0, 0, 0, False)  # four numbers and a flag
     if (protocol, method) == (200, 14):  # the challenge list
         # Test: one level per type, all combinations that exist in the game's table.
-        entries = [competition(101, RUN, 1, 3600, players=5),         # Daily: lums attack
-                   competition(102, SPIKYROAD, 0, 7200, players=5),   # Weekly: as far as you can
-                   competition(103, GOINGUP, 0, 3600, players=5),     # Daily Expert
-                   competition(104, SHAOLIN, 4, 7200, players=5)]     # Weekly Expert
+        entries = [competition(challenge_id(0), RUN, 1, 3600, players=5),         # Daily: lums attack
+                   competition(challenge_id(1), SPIKYROAD, 0, 7200, players=5),   # Weekly: as far as you can
+                   competition(challenge_id(2), GOINGUP, 0, 3600, players=5),     # Daily Expert
+                   competition(challenge_id(3), SHAOLIN, 4, 7200, players=5)]     # Weekly Expert
         return struct.pack("<I", len(entries)) + b"".join(entries)
     if (protocol, method) == (200, 16):  # opening a painting: challenge row, number, list
         # The argument is the entry's position (0 Daily .. 3 Weekly Expert). The
@@ -105,7 +112,7 @@ def call(protocol, method, arguments):
         # number, and a list. The row holds the level choice: world, mode, goal, limit.
         position = struct.unpack("<I", arguments[:4])[0] if len(arguments) >= 4 else 0
         world, mode, goal, limit = CHALLENGES.get(position, CHALLENGES[0])
-        row = (struct.pack("<I", 101 + position) + string(PLAYER_NAME)  # same id as the list entry
+        row = (struct.pack("<I", challenge_id(position)) + string(PLAYER_NAME)  # same id as the list entry
                 + struct.pack("<QQ", 0, 0)
                + struct.pack("<IIII", world, mode, 0, 0) + string("") + struct.pack("<I", 0)
                + struct.pack("<ff", goal, limit) + struct.pack("<Q", packed_date()) + struct.pack("<5f", 0, 0, 0, 0, 0))
