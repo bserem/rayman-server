@@ -117,7 +117,16 @@ Rows 4-16 without a note about being requested are shapes read from code only.
   left) -> +0x3c, f8 -> rows at +0x48, f9 -> +0x5c.
 - 4c8c50(f6, f2) turns (f6, f2) into a tier 0..3 using 95/50/10/1 percent of f2:
   f2 is probably the number of players and f6 the player's rank (cup tier).
-- The wire has **no level, mode or seed**. Those are most likely local, from the
+- **Level lookup (read from the game's memory with tools/memdump.py; the
+  on-screen result is not yet confirmed):** an entry's position in the list is
+  its type (0 Daily, 1 Weekly, 2 Daily Expert, 3 Weekly Expert). f4 is a world
+  key and f5 a mode number (0..6, the `competitionsModes` row). The game finds
+  the level in `competitionsLevels` (44 rows of 0xa4 bytes: world key, mode,
+  type, goal float, limit float, file name). World keys: run 7c857d5d, spikyroad
+  66d13e77, goingup 1ce567c2, drc castle 51336c3a, shaolin feb74f1a. Not every
+  (type, world, mode) exists; expert-only worlds: goingup, castle, shaolin mode 4.
+  Seed source is still unknown (maybe f1).
+- Old note, now explained: the wire has **no level, mode or seed**. Those are most likely local, from the
   game's config `competitionsLevels` / `competitionsModes` (read at 4e3c5f..72),
   so f1/f2/f3 may only index into them. The config lives inside `Bundle_PC.ipk`
   (5.6 GB); no extractor exists here yet.

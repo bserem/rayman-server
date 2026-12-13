@@ -7,7 +7,7 @@ user a game restart.
 - [x] Trace the record type of list `f8` field by field (see AGENTS.md).
 - [ ] Partly done (consumer is 4dfd90, see AGENTS.md). Still to find where the UI reads each field: which selects Daily / Weekly / Extreme, level, mode, goal, limit,
       seed, player count.
-- [ ] Find where `competitionsLevels` and `competitionsModes` are indexed.
+- [x] Find where `competitionsLevels` and `competitionsModes` are indexed (see AGENTS.md).
 - [ ] Check what the paintings need before they show a level preview.
 - [ ] Prepare one test list that answers several unknowns in a single restart.
 

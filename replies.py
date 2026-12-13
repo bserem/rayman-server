@@ -15,14 +15,22 @@ def string(text):
     return struct.pack("<H", len(data)) + data
 
 
-def competition(number, kind, a, b, c, seconds_left):
+# World keys of the game's `competitionsLevels` table (read from its memory).
+RUN, SPIKYROAD, GOINGUP, CASTLE, SHAOLIN = 0x7C857D5D, 0x66D13E77, 0x1CE567C2, 0x51336C3A, 0xFEB74F1A
+
+
+def competition(identifier, world, mode, seconds_left, players=0, rank=0):
     """One entry of the challenge list (method 14).
 
-    Seen in game: the 4th number is the time left in seconds. The meaning of the
-    other numbers and of the two lists is not known yet."""
+    The entry's position in the list is its type: 0 Daily, 1 Weekly, 2 Daily
+    Expert, 3 Weekly Expert. The game finds the level in its own table from
+    (type, world, mode). Fields: identifier (a change resets the entry), players
+    and rank (together a cup tier), a list, world, mode, rank, time left, a list
+    of score rows, a number. Read from the game's code; the world/mode lookup is
+    not yet confirmed on screen."""
     empty_list = struct.pack("<I", 0)
-    return (struct.pack("<II", number, kind) + empty_list
-            + struct.pack("<IIII", a, b, c, seconds_left) + empty_list + struct.pack("<I", 0))
+    return (struct.pack("<II", identifier, players) + empty_list
+            + struct.pack("<IIII", world, mode, rank, seconds_left) + empty_list + struct.pack("<I", 0))
 
 
 def call(protocol, method, arguments):
@@ -56,9 +64,11 @@ def call(protocol, method, arguments):
     if (protocol, method) == (200, 3):  # player card upload (cups etc.)
         return struct.pack("<4H?", 0, 0, 0, 0, False)  # four numbers and a flag
     if (protocol, method) == (200, 14):  # the challenge list
-        # Experiment: different values in each field, to see which one the
-        # paintings show (600 seconds would read as 10 minutes, and so on).
-        entries = [competition(n + 1, n, 600, 1200, 1800, 2400) for n in range(4)]
+        # Test: one level per type, all combinations that exist in the game's table.
+        entries = [competition(101, RUN, 1, 3600, players=5),         # Daily: lums attack
+                   competition(102, SPIKYROAD, 0, 7200, players=5),   # Weekly: as far as you can
+                   competition(103, GOINGUP, 0, 3600, players=5),     # Daily Expert
+                   competition(104, SHAOLIN, 4, 7200, players=5)]     # Weekly Expert
         return struct.pack("<I", len(entries)) + b"".join(entries)
     if (protocol, method) == (200, 16):  # a list, a number, another list
         return struct.pack("<III", 0, 0, 0)
