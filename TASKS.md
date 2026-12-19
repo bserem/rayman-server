@@ -28,5 +28,6 @@ and the download reload live, so prefer changing those.
 - [ ] Faster game start (see the slow start note; the user paused this).
 
 ## 3. Leaderboard (lowest priority)
-- [ ] Decode the lists in 200/15 (args 0, 59, 0), 200/9 (arg 1) and the third
-      list of 200/16; show other players' scores (only the player exists here).
+- [x] Own score on the board and the Leaderboard (see AGENTS.md).
+- [ ] Decode 200/15 (args 0, 59, 0, 1), the two u32 lists of 200/9, row fields 1, 2, 3, 4; the
+      other tabs; other players' scores (none exist here).

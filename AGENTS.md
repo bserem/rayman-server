@@ -191,6 +191,14 @@ Rows 4-16 without a note about being requested are shapes read from code only.
   "display ghost" on. Unknown which gate still fails. Guess: 4cc5f0 is fed by the pending list at
   root+0x424 (4d9100), likely from leaderboard rows (third list of 200/16, 200/15), not by the
   challenge row's own ghost id.
+- **Score board and Leaderboard (verified on screen, 19 Dec 18:47):** a score row is
+  `u32 id, string name, 5 x 4 bytes`; field 0 is the time as a float (seconds, or metres/count);
+  field 3 seems to pick the icon (guess); 1, 2, 4 not identified. 200/16's third part is a list of
+  rows: the room shows a name tag and "Your score". 200/9 (the Y screen; arg = challenge id, or
+  0xfffffffd from the room, mapped to the painting opened last) answers: list of rows, list<u32>,
+  list<u32>, u32 unit (0 = 0'00"00, 1 = "m"; 7 gave no labels), u32 count shown under "Weekly
+  Challengers", u8. Rank on Top 10 is the list position. Everyone is a chart on a time axis.
+  replies.py `board_rows` sends only the player's best. Other tabs (Friends, Country) not looked at.
 - **Rotation (replies.py LEVELS, period, seconds_left, challenge_id):** the
   game's table has, per type 0..3, many (world, mode) pairs. We rotate through
   those with modes 0, 1, 2: Daily and Daily Expert change at UTC midnight,
