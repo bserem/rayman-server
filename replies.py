@@ -334,7 +334,10 @@ def call(protocol, method, arguments):
                + struct.pack("<I", challenge_seed(challenge_id(position)))  # the level seed (verified with RLCM)
                + struct.pack("<ff", goal, limit) + struct.pack("<Q", challenge_id(position)) + struct.pack("<5f", best or 0.0, 0, 0, 0, 0))
         # The number after the row is stored with the game's clock: seconds left (0 = "over").
-        return row + struct.pack("<I", seconds_left(position)) + struct.pack("<I", 0)
+        # The third part is a list of rows read at bb02f0: u32, string, 5 x u32. Test row
+        # with recognisable numbers to see which one the score board shows where.
+        board = struct.pack("<I", 1) + struct.pack("<I", 1001) + string(PLAYER_NAME) + struct.pack("<5I", 1, 1111, 2222, 3333, 4444)
+        return row + struct.pack("<I", seconds_left(position)) + board
     # Not requested yet. Shapes are from the game's code, contents are empty.
     if protocol == 200:
         empty = {

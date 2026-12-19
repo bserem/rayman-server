@@ -28,7 +28,8 @@ sys.path.insert(0, src); import replies
 row = replies.call(200, 16, struct.pack("<I", 0))
 # the row's u32 after the string is the level seed (verified with RLCM)
 assert struct.unpack_from("<I", row, 48)[0] == replies.challenge_seed(replies.challenge_id(0)), "method 16 seed"
-assert len(row) == 96 and struct.unpack_from("<I", row, 0)[0] == replies.challenge_id(0), "method 16 row"
+# 92 bytes of row and seconds, then the score board: count 4 + row (u32, "Player" 9, 5 x u32 = 33)
+assert len(row) == 92 + 4 + 33 and struct.unpack_from("<I", row, 0)[0] == replies.challenge_id(0), "method 16 row"
 assert row[4:6] == b"\x07\x00" and row[6:13] == b"Player\0", "method 16 name"
 assert struct.unpack_from("<II", row, 29) == replies.challenge_for(0)[:2], "method 16 world"
 assert len(replies.call(200, 14, b"")) == 4 + 4 * 36, "method 14 entries"
