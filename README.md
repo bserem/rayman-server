@@ -19,10 +19,11 @@ if the server is restarted.
 
        cd ~/.local/share/Steam/steamapps/common/"Rayman Legends" && mv patch_PC.ipk patch_PC.ipk.off
 
-3. In this folder:
+3. In this folder (this also does step 2 and, on Ctrl+C, "off" below):
 
-       sudo python3 -I server.py on
-       sudo python3 -I server.py run
+       sudo ./play.sh
+
+   or by hand: `sudo python3 -I server.py on`, then `sudo python3 -I server.py run`.
 
 4. Start the game and jump into the Challenges painting.
 

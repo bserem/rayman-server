@@ -10,17 +10,17 @@ and the download reload live, so prefer changing those.
 - Score upload (200/11) stored in `data/scores.json`; the room shows the best.
 - Daily/Weekly rotation from the game's own table (UTC midnight / Monday).
 - Played and working: Daily (run, lums), Daily Expert (goingup, distance),
-  Weekly Expert (run, lums).
+  Weekly Expert (run, lums), Weekly (run, mode 2, 300 m: finished in 32"39, shown as best score).
 
 ## 1. Try the rest
-- [ ] Open and play the Weekly painting, and other (world, mode) pairs as they
+- [ ] Play other (world, mode) pairs as they
       come up in the rotation (shaolin, drc castle, spikyroad lums/time).
 - [ ] Modes 3, 4, 5 are left out of `LEVELS`; try them one at a time.
 - [ ] Find what the other three floats of the 200/11 upload mean, and what the
       other four trailing floats of the 200/16 row do.
 
 ## 2. Tidy up
-- [ ] A single start/stop script (redirect, mod swap, server).
+- [x] A single start/stop script: `sudo ./play.sh` (redirect, mod aside, server, redirect off on Ctrl+C).
 - [ ] Learn the format of the downloaded file (now 4096 zero bytes; empty hangs
       the game and Cancel crashes it). Probably a ghost.
 - [ ] Try `onlineconfighost.txt` (the program reads it) instead of /etc/hosts.

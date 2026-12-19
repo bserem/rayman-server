@@ -22,6 +22,7 @@ Read `TASKS.md` for what to do next.
     sudo python3 -I server.py on     # /etc/hosts: 3 ubi.com names -> 127.0.0.1
     sudo python3 -I server.py run    # ports 80, 443, udp 21126; drops root
     sudo python3 -I server.py off    # undo
+    sudo ./play.sh                   # all of it: on, run, off at Ctrl+C
 
 The training room mod (`patch_PC.ipk` in the game folder) replaces the game's
 challenge selection scene, so the online challenge room does not appear with it.
@@ -173,6 +174,9 @@ Rows 4-16 without a note about being requested are shapes read from code only.
 - The `3/0/5120` / `0/0/0` text under the painting is not the row's date.
 - The program reads an optional file `onlineconfighost.txt` ("Online config host
   overload", at 5738b0). Not tried.
+- **Weekly painting (verified 17:21 local, 19 Dec):** position 1, run mode 2 (300 m),
+  finished in 32"39; 200/11 sent completed=1, score 32.3997, floats 0; the room
+  showed "Your score 0'32"39" and 32:38:21 left (correct to Monday 00:00 UTC).
 - **Rotation (replies.py LEVELS, period, seconds_left, challenge_id):** the
   game's table has, per type 0..3, many (world, mode) pairs. We rotate through
   those with modes 0, 1, 2: Daily and Daily Expert change at UTC midnight,
