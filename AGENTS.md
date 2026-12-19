@@ -177,6 +177,20 @@ Rows 4-16 without a note about being requested are shapes read from code only.
 - **Weekly painting (verified 17:21 local, 19 Dec):** position 1, run mode 2 (300 m),
   finished in 32"39; 200/11 sent completed=1, score 32.3997, floats 0; the room
   showed "Your score 0'32"39" and 32:38:21 left (correct to Monday 00:00 UTC).
+- **The download is a ghost file (read from code; display NOT working yet):** header 0x400 bytes,
+  big-endian: u8 version (12), u32 magic feedbaaf, two strings (u32 length + bytes: scene
+  folder, scene file), u32 (+0x88 of the name object), then u32 values at struct+0x494.. :
+  +0x49c is the seed, +0x4a0/+0x4a4 floats (goal/score). A zlib stream (78 9c) follows at 0x400.
+  The game saves one per run in `gamesave/saveghost/`; replies.py `keep_ghost` copies the newest
+  one after a new best run to data/ghosts/<challenge id>.ghost and `web()` serves it (id sent
+  as the "ghost id" u64 in the 200/16 row; 53/9 puts it in the URL). The consumer 4cc5f0 keeps
+  a ghost only if version >= 12, root+0x268 and root+0x290 are non-zero and header +0x498 equals
+  root+0x294 (the seed); `fit_ghost` patches +0x498. Read live with `tools/ghostcheck.py`
+  (no sudo needed here): root+0x268 = challenge id, +0x290 = world key, +0x294 = seed (all as
+  expected). Result 19 Dec 17:43: downloaded twice, level plays, **no ghost seen** with
+  "display ghost" on. Unknown which gate still fails. Guess: 4cc5f0 is fed by the pending list at
+  root+0x424 (4d9100), likely from leaderboard rows (third list of 200/16, 200/15), not by the
+  challenge row's own ghost id.
 - **Rotation (replies.py LEVELS, period, seconds_left, challenge_id):** the
   game's table has, per type 0..3, many (world, mode) pairs. We rotate through
   those with modes 0, 1, 2: Daily and Daily Expert change at UTC midnight,

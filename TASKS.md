@@ -21,8 +21,8 @@ and the download reload live, so prefer changing those.
 
 ## 2. Tidy up
 - [x] A single start/stop script: `sudo ./play.sh` (redirect, mod aside, server, redirect off on Ctrl+C).
-- [ ] Learn the format of the downloaded file (now 4096 zero bytes; empty hangs
-      the game and Cancel crashes it). Probably a ghost.
+- [x] Format of the downloaded file: a ghost (see AGENTS.md). Served from data/ghosts, but the
+      game does not show it yet (see the leaderboard task below).
 - [ ] Try `onlineconfighost.txt` (the program reads it) instead of /etc/hosts.
 - [ ] Answer unknown requests safely and keep logging them.
 - [ ] Faster game start (see the slow start note; the user paused this).
