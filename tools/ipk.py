@@ -3,6 +3,7 @@
 
     python3 -I tools/ipk.py list  BUNDLE [text]       list files, optionally those containing text
     python3 -I tools/ipk.py get   BUNDLE text OUTDIR  extract files whose path contains text
+    python3 -I tools/ipk.py build OUT.ipk PATH=FILE ...  write a patch bundle (files stored as they are)
 
 The format (big-endian, version 5) was worked out from patch_PC.ipk and Bundle_PC.ipk:
 header: magic 50ec12ba, version, platform, base offset (where file data starts), count, ...,
@@ -49,7 +50,37 @@ def read_file(f, entry):
     return zlib.decompress(data) if csize else data
 
 
+def build(out, files):
+    """Write a patch bundle like the game's patch_PC.ipk: the 0x30 byte header copied from the
+    training room mod (platform 0, engine version 4bfc7c03), one entry per file, then the data.
+    The two values after each name are zero in that mod. `files` maps a path inside the bundle
+    (cache/itf_cooked/pc/...) to bytes."""
+    entries, data, offset = b"", b"", 0
+    stamp = 0x01D9F8AACFF63E3C  # a FILETIME from the mod; the game does not look at it
+    for path, content in files.items():
+        folder, name = path.rsplit("/", 1)
+        folder += "/"
+        entries += struct.pack(">IIIQQ", 1, len(content), 0, stamp, offset)
+        entries += struct.pack(">I", len(folder)) + folder.encode() + struct.pack(">I", len(name)) + name.encode()
+        entries += struct.pack(">II", 0, 0)
+        data += content
+        offset += len(content)
+    base = 0x30 + len(entries)
+    count = len(files)
+    head = struct.pack(">12I", 0x50EC12BA, 5, 0, base, count, 0, 1, 1, 0, 0x4BFC7C03, 0, count)
+    with open(out, "wb") as f:
+        f.write(head + entries + data)
+
+
 def main():
+    if len(sys.argv) >= 3 and sys.argv[1] == "build":
+        files = {}
+        for pair in sys.argv[3:]:
+            path, source = pair.split("=", 1)
+            with open(source, "rb") as f:
+                files[path] = f.read()
+        build(sys.argv[2], files)
+        return
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     with open(sys.argv[2], "rb") as f:

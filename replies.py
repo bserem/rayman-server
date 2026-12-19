@@ -86,17 +86,30 @@ LEVELS = {
 }
 
 
+# Mixes: the world's own scene (background, camera) with the bricks of another world. The
+# generator file is a copy of the other world's generator that tools/mix.py adds to the game
+# under the first world's folder (patch_PC.ipk); the game's table row is then pointed at it
+# in memory (set_row_generator). Entries: (world, mode, goal, limit, generator name).
+MIXES = {
+    0: [(RUN, 0, -1.0, 30.0, "challenge_run_x_castle.isg"), (CASTLE, 0, -1.0, 30.0, "challenge_drc_x_run.isg")],
+    1: [(RUN, 0, -1.0, 30.0, "challenge_run_x_castle.isg"), (CASTLE, 0, -1.0, 30.0, "challenge_drc_x_run.isg")],
+    2: [(RUN, 0, -1.0, 30.0, "challenge_run_x_castle.isg"), (CASTLE, 0, -1.0, 20.0, "challenge_drc_x_run.isg")],
+    3: [(RUN, 0, -1.0, 30.0, "challenge_run_x_castle.isg"), (CASTLE, 0, -1.0, 30.0, "challenge_drc_x_run.isg")],
+}
+
+
 def variants(option):
     """The game's table row and versions of it with other numbers. VERIFIED: the game takes
     the goal and the limit from our 200/16 row, not from its table (HUD showed 0 m/100 m
     for a goal of 100). Which numbers are playable is partly a guess: only values at or
     below the table's goals are used (a level may not hold more lums or metres than the
     table's biggest goal), and "as far as you can" (goal -1) only changes its limit."""
-    world, mode, goal, limit = option
+    world, mode, goal, limit = option[:4]
+    extra = option[4:]  # the generator name of a mix, if any
     if goal < 0:  # as far as you can: other limits (the table has 30 or 20)
-        return [option] + [(world, mode, goal, limit * f) for f in (1.5, 2.0)]
+        return [option] + [(world, mode, goal, limit * f) + extra for f in (1.5, 2.0)]
     if mode in (1, 2):  # lums or metres quickly: a sprint with half the goal in half the time
-        return [option, (world, mode, round(goal / 2), limit / 2)]
+        return [option, (world, mode, round(goal / 2), limit / 2) + extra]
     return [option]  # the Dojo modes stay as they are
 
 
@@ -104,7 +117,7 @@ def rotation(position):
     """The options of a position with the worlds taking turns, so that two days in
     a row are never the same world (until a world runs out of modes)."""
     worlds = {}
-    for option in LEVELS[position]:
+    for option in LEVELS[position] + MIXES.get(position, []):
         for variant in variants(option):
             worlds.setdefault(option[0], []).append(variant)
     rounds = max(len(options) for options in worlds.values())
@@ -137,11 +150,21 @@ def seconds_left(position, now=None):
     return max(1, int(end * 86400 - now))
 
 
-def challenge_for(position, which=None):
-    """(world, mode, goal, limit) of a position; `which` is the period."""
+def option_for(position, which=None):
     options = rotation(position)
     # the offset keeps the four paintings of one day from showing the same level
     return options[((period(position) if which is None else which) + 5 * position) % len(options)]
+
+
+def challenge_for(position, which=None):
+    """(world, mode, goal, limit) of a position; `which` is the period."""
+    return option_for(position, which)[:4]
+
+
+def generator_for(position, which=None):
+    """The mixed generator name of a position's challenge, or None for the game's own."""
+    option = option_for(position, which)
+    return option[4] if len(option) > 4 else None
 
 
 def challenge_id(position):
@@ -241,6 +264,73 @@ def keep_ghost(challenge, started=None):
         except OSError:
             pass
     threading.Thread(target=copy, daemon=True).start()
+
+
+def game_pid():
+    """The running game's process id (the Proton process, as in tools/memdump.py)."""
+    best = None
+    for name in os.listdir("/proc"):
+        if name.isdigit():
+            try:
+                with open(f"/proc/{name}/cmdline", "rb") as f:
+                    cmd = f.read()
+            except OSError:
+                continue
+            if b"Rayman Legends.exe" in cmd and b"S:\\" in cmd:
+                best = int(name)
+    return best
+
+
+def set_row_generator(world, mode, position, name):
+    """Point the game's table row (world, mode, type = position) at another generator file
+    (`name`, 35 characters at most) by writing into the game's memory, or back at its own
+    name when `name` is None. VERIFIED: the game's memory can be written without sudo.
+    The row layout is from tools/memdump.py: records of 0xa4 bytes, key, mode, type, goal,
+    limit, then the name (36 bytes). Returns True when the row was found and written."""
+    pid = game_pid()
+    if pid is None or not DATA_DIR:
+        return False
+    try:
+        with open(f"/proc/{pid}/mem", "r+b", 0) as mem:
+            def u32(addr):
+                mem.seek(addr)
+                return struct.unpack("<I", mem.read(4))[0]
+            config = u32(u32(0xEE7868) + 0x1C)
+            count, data = u32(config + 0x1E0), u32(config + 0x1E4)
+            names_path = os.path.join(DATA_DIR, "row_names.json")
+            try:
+                with open(names_path) as f:
+                    originals = json.load(f)
+            except (OSError, ValueError):
+                originals = {}
+            for i in range(min(count, 200)):
+                mem.seek(data + i * 0xA4)
+                row = mem.read(0x38)
+                key, row_mode, row_type = struct.unpack_from("<III", row, 0)
+                current = row[0x14:0x38].split(b"\0")[0].decode("latin-1")
+                if (key, row_mode, row_type) != (world, mode, position):
+                    continue
+                label = f"{key}:{row_mode}:{row_type}"
+                if "_x_" not in current and originals.get(label) != current:
+                    originals[label] = current  # remember the game's own name before touching it
+                    with open(names_path, "w") as f:
+                        json.dump(originals, f)
+                wanted = name or originals.get(label, current)
+                if len(wanted) > 35 or not wanted.startswith("challenge_"):
+                    return False
+                if wanted != current:
+                    mem.seek(data + i * 0xA4 + 0x14)
+                    mem.write(wanted.encode().ljust(36, b"\0"))
+                return True
+    except (OSError, struct.error):
+        return False
+    return False
+
+
+def apply_generator(position, which=None):
+    """Make the table row of the challenge served at a position use its mix (or its own file)."""
+    world, mode = challenge_for(position, which)[:2]
+    return set_row_generator(world, mode, position, generator_for(position, which))
 
 
 def last_position(new=None):
@@ -351,6 +441,8 @@ def call(protocol, method, arguments):
         # level layout, the same for every attempt of the same challenge. Without it
         # the game rolled a new layout on every attempt.
         challenge = struct.unpack("<I", arguments[:4])[0] if len(arguments) >= 4 else 0
+        if challenge >= 1000:  # again, in case the row was reset since the painting was opened
+            apply_generator((challenge - 1000) % 4, (challenge - 1000) // 4)
         return struct.pack("<II", 0, 0) + struct.pack("<I", 0)
     if (protocol, method) == (200, 11):  # a finished run is uploaded
         store_score(arguments)
@@ -373,6 +465,7 @@ def call(protocol, method, arguments):
         position = struct.unpack("<I", arguments[:4])[0] if len(arguments) >= 4 else 0
         position = position % 4
         last_position(position)
+        apply_generator(position)
         world, mode, goal, limit = challenge_for(position)
         best = best_score(challenge_id(position))
         row = (struct.pack("<I", challenge_id(position)) + string(PLAYER_NAME)  # same id as the list entry
