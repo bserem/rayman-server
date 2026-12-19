@@ -389,7 +389,11 @@ def call(protocol, method, arguments):
         if challenge >= 0xFFFFFF00:  # pressed Y in the room (verified 0xfffffffd): the painting opened last
             challenge = challenge_id(last_position())
         rows = board_rows(challenge)
-        return (board(challenge) + struct.pack("<2I", 0, 0) + struct.pack("<2IB", 1 if rows else 0, len(rows), 0))
+        # The first number picks the unit of the times on the chart (seen: 0 = minutes and
+        # seconds, 1 = "m"; 7 showed no labels). Time modes get 0, the rest 1 (a guess for counts).
+        mode = challenge_for((challenge - 1000) % 4, (challenge - 1000) // 4)[1]
+        unit = 0 if mode in LOWER_IS_BETTER else 1
+        return (board(challenge) + struct.pack("<2I", 0, 0) + struct.pack("<2IB", unit, len(rows), 0))
     if protocol == 200 and method in (6, 8):  # one list each; empty for now
         return struct.pack("<I", 0)
     if (protocol, method) == (49, 8):  # SetActionCompleted: an empty action
