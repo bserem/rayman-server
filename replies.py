@@ -193,6 +193,21 @@ def ghost_file(challenge):
     return os.path.join(DATA_DIR, "ghosts", f"{int(challenge)}.ghost") if DATA_DIR else None
 
 
+def fit_ghost(data, seed):
+    """The game keeps a downloaded ghost only if the header u32 at struct+0x498 equals the
+    challenge seed (4cc64b; the saved ghosts have 0 there and the seed one field later).
+    The header is big-endian: version byte, u32 magic, two strings (u32 length + bytes),
+    then u32 values; the field is the third of those. It is outside the zlib data."""
+    try:
+        offset = 5
+        for _ in range(2):
+            offset += 4 + struct.unpack_from(">I", data, offset)[0]
+        offset += 4 + 4  # the value after the strings, then +0x494
+        return data[:offset] + struct.pack(">I", seed) + data[offset + 4:]
+    except struct.error:
+        return data
+
+
 def keep_ghost(challenge, started=None):
     """A new best run: copy the ghost the game just saved (the newest .ghost file) to
     data/ghosts/<challenge id>.ghost, to be offered as the challenger ghost. The game
@@ -248,7 +263,7 @@ def web(path):
         name = ghost_file(path.rsplit("/", 1)[-1]) if path.rsplit("/", 1)[-1].isdigit() else None
         if name and os.path.exists(name):
             with open(name, "rb") as f:
-                return 200, f.read()
+                return 200, fit_ghost(f.read(), challenge_seed(int(path.rsplit("/", 1)[-1])))
         return 200, bytes(4096)
     return 404, b""
 
