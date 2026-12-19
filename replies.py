@@ -2,7 +2,10 @@
 so edits apply without restarting the server or the game."""
 import json
 import os
+import pwd
+import shutil
 import struct
+import threading
 import time
 
 GAME_PORT = 21126
@@ -169,12 +172,45 @@ def store_score(arguments):
         position = (challenge - 1000) % 4
         mode = challenge_for(position, (challenge - 1000) // 4)[1]
         better = min if mode in LOWER_IS_BETTER else max
-        entry["best"] = score if entry["best"] is None else better(entry["best"], score)
+        old = entry["best"]
+        entry["best"] = score if old is None else better(old, score)
+        if old is None or entry["best"] != old:
+            keep_ghost(challenge)
     if not scores_path():
         return
     os.makedirs(DATA_DIR, exist_ok=True)
     with open(scores_path(), "w") as f:
         json.dump(scores, f, indent=1)
+
+
+def game_ghost_dir():
+    """Where the game saves the ghost of every run (read from the real files, 19 Dec)."""
+    home = pwd.getpwuid(os.getuid()).pw_dir
+    return os.path.join(home, ".local/share/Steam/steamapps/common/Rayman Legends/gamesave/saveghost")
+
+
+def ghost_file(challenge):
+    return os.path.join(DATA_DIR, "ghosts", f"{int(challenge)}.ghost") if DATA_DIR else None
+
+
+def keep_ghost(challenge, started=None):
+    """A new best run: copy the ghost the game just saved (the newest .ghost file) to
+    data/ghosts/<challenge id>.ghost, to be offered as the challenger ghost. The game
+    writes it around the time of the 200/11 upload, so wait a little."""
+    started = time.time() if started is None else started
+
+    def copy():
+        time.sleep(4)
+        try:
+            folder = game_ghost_dir()
+            files = [os.path.join(folder, n) for n in os.listdir(folder) if n.endswith(".ghost")]
+            files = [f for f in files if os.path.getmtime(f) >= started - 30]
+            if files:
+                os.makedirs(os.path.dirname(ghost_file(challenge)), exist_ok=True)
+                shutil.copyfile(max(files, key=os.path.getmtime), ghost_file(challenge))
+        except OSError:
+            pass
+    threading.Thread(target=copy, daemon=True).start()
 
 
 def best_score(challenge):
@@ -205,8 +241,14 @@ def competition(identifier, world, mode, seconds_left, players=0, rank=0):
 def web(path):
     """Answer a download from our web server: (status, body)."""
     if path.startswith("/content/challenge"):
-        # The format is not known yet. 4096 zero bytes are accepted (an empty file
-        # left the game on "Please wait while the challenge is downloading").
+        # The file is a ghost in the game's own format (header of 0x400 bytes starting
+        # with version 0x0c, then a zlib stream; read from 506a30 and 508080, and seen
+        # in the game's saved .ghost files). Without one, 4096 zero bytes are accepted
+        # (an empty file left the game on "Please wait while the challenge is downloading").
+        name = ghost_file(path.rsplit("/", 1)[-1]) if path.rsplit("/", 1)[-1].isdigit() else None
+        if name and os.path.exists(name):
+            with open(name, "rb") as f:
+                return 200, f.read()
         return 200, bytes(4096)
     return 404, b""
 
@@ -236,7 +278,8 @@ def call(protocol, method, arguments):
         # The game wants to download a file (a challenge or ghost) keyed by the
         # row's date. Layout is a guess (one URL string); the point is to see what
         # it asks for on our web server.
-        return string("http://onlineconfigservice.ubi.com/content/challenge")
+        ghost = struct.unpack_from("<Q", arguments, 4)[0] if len(arguments) >= 12 else 0
+        return string(f"http://onlineconfigservice.ubi.com/content/challenge/{ghost}")
     # Protocol 200 is Rayman's own "OLSStorage" service (17 methods). Layouts
     # here were read from the game's code.
     if (protocol, method) == (200, 1):  # LoadVersion
@@ -274,7 +317,7 @@ def call(protocol, method, arguments):
                 + struct.pack("<QQ", 0, 0)
                + struct.pack("<IIII", world, mode, 0, 0) + string("")
                + struct.pack("<I", challenge_seed(challenge_id(position)))  # the level seed (verified with RLCM)
-               + struct.pack("<ff", goal, limit) + struct.pack("<Q", packed_date()) + struct.pack("<5f", best or 0.0, 0, 0, 0, 0))
+               + struct.pack("<ff", goal, limit) + struct.pack("<Q", challenge_id(position)) + struct.pack("<5f", best or 0.0, 0, 0, 0, 0))
         # The number after the row is stored with the game's clock: seconds left (0 = "over").
         return row + struct.pack("<I", seconds_left(position)) + struct.pack("<I", 0)
     # Not requested yet. Shapes are from the game's code, contents are empty.
