@@ -228,6 +228,22 @@ def keep_ghost(challenge, started=None):
     threading.Thread(target=copy, daemon=True).start()
 
 
+def board_rows(challenge):
+    """Score rows for a challenge: our player's best, if any. Row layout (bb02f0): u32 id,
+    string name, 5 x 4 bytes. Field 0 is the time as a float in seconds (verified: it moves the
+    marker on the Everyone chart); field 3 seems to pick the icon (guess); 1, 2 and 4 are not
+    identified and stay 0."""
+    best = best_score(challenge)
+    if best is None:
+        return []
+    return [struct.pack("<I", 1001) + string(PLAYER_NAME) + struct.pack("<5f", best, 0, 0, 0, 0)]
+
+
+def board(challenge):
+    rows = board_rows(challenge)
+    return struct.pack("<I", len(rows)) + b"".join(rows)
+
+
 def best_score(challenge):
     return (load_scores().get(str(challenge)) or {}).get("best")
 
@@ -334,22 +350,14 @@ def call(protocol, method, arguments):
                + struct.pack("<I", challenge_seed(challenge_id(position)))  # the level seed (verified with RLCM)
                + struct.pack("<ff", goal, limit) + struct.pack("<Q", challenge_id(position)) + struct.pack("<5f", best or 0.0, 0, 0, 0, 0))
         # The number after the row is stored with the game's clock: seconds left (0 = "over").
-        # The third part is a list of rows read at bb02f0: u32, string, 5 x u32. Test row
-        # with recognisable numbers to see which one the score board shows where.
-        board = struct.pack("<I", 1) + struct.pack("<I", 1001) + string(PLAYER_NAME) + struct.pack("<5I", 1, 1111, 2222, 3333, 4444)
-        return row + struct.pack("<I", seconds_left(position)) + board
+        # The third part is the score board: a list of rows (see board_rows).
+        return row + struct.pack("<I", seconds_left(position)) + board(challenge_id(position))
     # Not requested yet. Shapes are from the game's code, contents are empty.
     if protocol == 200:
         empty = {
             4: struct.pack("<I", 0),                      # list
             5: struct.pack("<I", 0),                      # list
             7: b"",
-            # Leaderboard (the Y screen). Read from 90c780: list of rows (the same type as the
-            # board in 200/16), list<u32>, list<u32>, u32, u32, u8. Test row, see the screen.
-            9: (struct.pack("<I", 5)
-                + b"".join(struct.pack("<I", 1001 + k) + string("F%d" % k)
-                           + struct.pack("<5f", *[60.0 if f == k else 0.0 for f in range(5)]) for k in range(5))
-                + struct.pack("<2I", 0, 0) + struct.pack("<2IB", 7, 9, 0)),
             11: struct.pack("<BBI", 0, 0, 0) + string("") + string(""),
             12: b"",
             13: b"",
@@ -357,6 +365,13 @@ def call(protocol, method, arguments):
         }
         if method in empty:
             return empty[method]
+    if (protocol, method) == (200, 9):  # leaderboard (the Y screen), layout read at 90c780
+        # list of rows, list<u32>, list<u32>, then two u32 (the second is the number shown under
+        # "Weekly Challengers"; the first is not identified) and a byte. The first argument is the
+        # challenge id (0xfffffffd the first time, not a challenge).
+        challenge = struct.unpack("<I", arguments[:4])[0] if len(arguments) >= 4 else 0
+        rows = board_rows(challenge)
+        return (board(challenge) + struct.pack("<2I", 0, 0) + struct.pack("<2IB", 1 if rows else 0, len(rows), 0))
     if protocol == 200 and method in (6, 8):  # one list each; empty for now
         return struct.pack("<I", 0)
     if (protocol, method) == (49, 8):  # SetActionCompleted: an empty action
