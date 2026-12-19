@@ -346,7 +346,9 @@ def call(protocol, method, arguments):
             7: b"",
             # Leaderboard (the Y screen). Read from 90c780: list of rows (the same type as the
             # board in 200/16), list<u32>, list<u32>, u32, u32, u8. Test row, see the screen.
-            9: (struct.pack("<I", 1) + struct.pack("<I", 1001) + string(PLAYER_NAME) + struct.pack("<5f", 30.08, 60.0, 90.0, 120.0, 150.0)
+            9: (struct.pack("<I", 5)
+                + b"".join(struct.pack("<I", 1001 + k) + string("F%d" % k)
+                           + struct.pack("<5f", *[60.0 if f == k else 0.0 for f in range(5)]) for k in range(5))
                 + struct.pack("<2I", 0, 0) + struct.pack("<2IB", 7, 9, 0)),
             11: struct.pack("<BBI", 0, 0, 0) + string("") + string(""),
             12: b"",
