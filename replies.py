@@ -86,12 +86,27 @@ LEVELS = {
 }
 
 
+def variants(option):
+    """The game's table row and versions of it with other numbers. VERIFIED: the game takes
+    the goal and the limit from our 200/16 row, not from its table (HUD showed 0 m/100 m
+    for a goal of 100). Which numbers are playable is partly a guess: only values at or
+    below the table's goals are used (a level may not hold more lums or metres than the
+    table's biggest goal), and "as far as you can" (goal -1) only changes its limit."""
+    world, mode, goal, limit = option
+    if goal < 0:  # as far as you can: other limits (the table has 30 or 20)
+        return [option] + [(world, mode, goal, limit * f) for f in (1.5, 2.0)]
+    if mode in (1, 2):  # lums or metres quickly: a sprint with half the goal in half the time
+        return [option, (world, mode, round(goal / 2), limit / 2)]
+    return [option]  # the Dojo modes stay as they are
+
+
 def rotation(position):
     """The options of a position with the worlds taking turns, so that two days in
     a row are never the same world (until a world runs out of modes)."""
     worlds = {}
     for option in LEVELS[position]:
-        worlds.setdefault(option[0], []).append(option)
+        for variant in variants(option):
+            worlds.setdefault(option[0], []).append(variant)
     rounds = max(len(options) for options in worlds.values())
     return [options[i] for i in range(rounds) for options in worlds.values() if i < len(options)]
 
