@@ -228,6 +228,21 @@ def keep_ghost(challenge, started=None):
     threading.Thread(target=copy, daemon=True).start()
 
 
+def last_position(new=None):
+    """The painting opened last (200/16), kept in a file because this module reloads."""
+    path = os.path.join(DATA_DIR, "last_position") if DATA_DIR else None
+    if path is None:
+        return 0
+    if new is not None:
+        with open(path, "w") as f:
+            f.write(str(new))
+    try:
+        with open(path) as f:
+            return int(f.read()) % 4
+    except (OSError, ValueError):
+        return 0
+
+
 def board_rows(challenge):
     """Score rows for a challenge: our player's best, if any. Row layout (bb02f0): u32 id,
     string name, 5 x 4 bytes. Field 0 is the time as a float in seconds (verified: it moves the
@@ -342,6 +357,7 @@ def call(protocol, method, arguments):
         # number, and a list. The row holds the level choice: world, mode, goal, limit.
         position = struct.unpack("<I", arguments[:4])[0] if len(arguments) >= 4 else 0
         position = position % 4
+        last_position(position)
         world, mode, goal, limit = challenge_for(position)
         best = best_score(challenge_id(position))
         row = (struct.pack("<I", challenge_id(position)) + string(PLAYER_NAME)  # same id as the list entry
@@ -370,6 +386,8 @@ def call(protocol, method, arguments):
         # "Weekly Challengers"; the first is not identified) and a byte. The first argument is the
         # challenge id (0xfffffffd the first time, not a challenge).
         challenge = struct.unpack("<I", arguments[:4])[0] if len(arguments) >= 4 else 0
+        if challenge >= 0xFFFFFF00:  # pressed Y in the room (verified 0xfffffffd): the painting opened last
+            challenge = challenge_id(last_position())
         rows = board_rows(challenge)
         return (board(challenge) + struct.pack("<2I", 0, 0) + struct.pack("<2IB", 1 if rows else 0, len(rows), 0))
     if protocol == 200 and method in (6, 8):  # one list each; empty for now
