@@ -7,7 +7,7 @@ cd "$(dirname "$(readlink -f "$0")")"
 [ "$(id -u)" = 0 ] || { echo "Run with sudo: sudo ./play.sh"; exit 1; }
 
 GAME="$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)/.local/share/Steam/steamapps/common/Rayman Legends"
-if [ -e "$GAME/patch_PC.ipk" ]; then
+if [ -e "$GAME/patch_PC.ipk" ] && ! head -c 4096 "$GAME/patch_PC.ipk" | grep -aq _x_; then
     echo "Training room mod found, moving it aside (it hides the online room)."
     mv "$GAME/patch_PC.ipk" "$GAME/patch_PC.ipk.off"
 fi
