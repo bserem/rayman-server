@@ -101,7 +101,11 @@ WORLD_FILES = {
     CASTLE: ("drc/drc_run/brick/", "drc", "challenge_drc_castle_default_normal"),
 }
 # (scene world, bricks world)
-MIX_PAIRS = [(RUN, SPIKYROAD), (CASTLE, RUN), (CASTLE, SPIKYROAD), (SPIKYROAD, RUN)]
+# VERIFIED by playing: run bricks fit any horizontal scene (castle: plays; spikyroad scene:
+# plays, jungle background). Spikyroad bricks are VERTICAL (a fall through a vine tunnel), so
+# in a horizontal scene half the screen is empty and the level cannot be played. Castle bricks
+# need their own scene's Murfy. So run bricks are the only donor.
+MIX_PAIRS = [(CASTLE, RUN), (SPIKYROAD, RUN)]
 
 
 def mix_name(scene, bricks):
