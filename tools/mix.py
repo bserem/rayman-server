@@ -21,12 +21,25 @@ GAME = os.path.expanduser("~/.local/share/Steam/steamapps/common/Rayman Legends"
 BUNDLE, PATCH = os.path.join(GAME, "Bundle_PC.ipk"), os.path.join(GAME, "patch_PC.ipk")
 OUT = os.path.join(HERE, "data", "patch_mix.ipk")
 ROOT = "cache/itf_cooked/pc/world/challenge/"
-RUN, CASTLE = ROOT + "run/challengerun/brick/", ROOT + "drc/drc_run/brick/"
-# (new file, donor file): the name before .ckd must match replies.MIXES
-MIXES = [
-    (RUN + "challenge_run_x_castle.isg.ckd", CASTLE + "challenge_drc_castle_default_normal.isg.ckd"),
-    (CASTLE + "challenge_drc_x_run.isg.ckd", RUN + "challenge_run_default_normal.isg.ckd"),
-]
+
+
+def load_replies():
+    """The mix table lives in replies.py (it is plain Python without imports of ours)."""
+    module = type(sys)("replies")
+    path = os.path.join(HERE, "replies.py")
+    exec(compile(open(path).read(), path, "exec"), module.__dict__)
+    return module
+
+
+def mixes():
+    """(new file, donor file) pairs, from replies.MIX_PAIRS."""
+    r = load_replies()
+    out = []
+    for scene, bricks in r.MIX_PAIRS:
+        folder = ROOT + r.WORLD_FILES[scene][0]
+        donor = ROOT + r.WORLD_FILES[bricks][0] + r.WORLD_FILES[bricks][2] + ".isg.ckd"
+        out.append((folder + r.mix_name(scene, bricks) + ".ckd", donor))
+    return out
 
 
 def load_ipk():
@@ -48,7 +61,7 @@ def main():
         with open(BUNDLE, "rb") as f:
             index = {entry[0]: entry for entry in ipk.entries(f)}
             files = {}
-            for new, donor in MIXES:
+            for new, donor in mixes():
                 files[new] = ipk.read_file(f, index[donor])
         ipk.build(OUT, files)
         print("written", OUT, sum(len(v) for v in files.values()), "bytes of data")

@@ -86,16 +86,30 @@ LEVELS = {
 }
 
 
-# Mixes: the world's own scene (background, camera) with the bricks of another world. The
-# generator file is a copy of the other world's generator that tools/mix.py adds to the game
-# under the first world's folder (patch_PC.ipk); the game's table row is then pointed at it
-# in memory (set_row_generator). Entries: (world, mode, goal, limit, generator name).
-MIXES = {
-    0: [(RUN, 0, -1.0, 30.0, "challenge_run_x_castle.isg"), (CASTLE, 0, -1.0, 30.0, "challenge_drc_x_run.isg")],
-    1: [(RUN, 0, -1.0, 30.0, "challenge_run_x_castle.isg"), (CASTLE, 0, -1.0, 30.0, "challenge_drc_x_run.isg")],
-    2: [(RUN, 0, -1.0, 30.0, "challenge_run_x_castle.isg"), (CASTLE, 0, -1.0, 20.0, "challenge_drc_x_run.isg")],
-    3: [(RUN, 0, -1.0, 30.0, "challenge_run_x_castle.isg"), (CASTLE, 0, -1.0, 30.0, "challenge_drc_x_run.isg")],
+# Mixes: one world's scene (background, camera, special actors) with the bricks of another
+# world. The generator file is a copy of the other world's generator that tools/mix.py adds to
+# the game under the scene world's folder (patch_PC.ipk); the game's table row is then pointed
+# at the new name in memory (set_row_generator). VERIFIED (19-20 Dec): castle scene with run
+# bricks and run scene with castle bricks both load and play. Castle bricks need the scene's
+# Murfy (a `DRCPlayer` actor in challenge_castle_main_am): in another scene the levers have no
+# Murfy, so castle bricks stay in the castle scene. Whether spikyroad bricks and scene fit
+# other worlds is untried.
+# world key: (folder under cache/itf_cooked/pc/world/challenge/, short name, generator copied)
+WORLD_FILES = {
+    RUN: ("run/challengerun/brick/", "run", "challenge_run_default_normal"),
+    SPIKYROAD: ("goingdown/spikyroad/brick/", "spiky", "challenge_spikyroad_default_normal"),
+    CASTLE: ("drc/drc_run/brick/", "drc", "challenge_drc_castle_default_normal"),
 }
+# (scene world, bricks world)
+MIX_PAIRS = [(RUN, SPIKYROAD), (CASTLE, RUN), (CASTLE, SPIKYROAD), (SPIKYROAD, RUN)]
+
+
+def mix_name(scene, bricks):
+    return f"challenge_{WORLD_FILES[scene][1]}_x_{WORLD_FILES[bricks][1]}.isg"
+
+
+# Mixes are "as far as you can" (mode 0), which every one of these scenes has in the table.
+MIXES = {p: [(scene, 0, -1.0, 30.0, mix_name(scene, bricks)) for scene, bricks in MIX_PAIRS] for p in range(4)}
 
 
 def variants(option):
@@ -150,7 +164,28 @@ def seconds_left(position, now=None):
     return max(1, int(end * 86400 - now))
 
 
+def forced_mix(position):
+    """For testing: data/force_mix holds lines `position=generator name` (for example
+    `0=challenge_run_x_spiky.isg`); that painting then serves this mix every time. The level
+    is chosen from the 200/16 row, so no game restart is needed (the file must already be in
+    the installed patch)."""
+    try:
+        with open(os.path.join(DATA_DIR, "force_mix")) as f:
+            for line in f:
+                key, _, name = line.strip().partition("=")
+                if key == str(position):
+                    for scene, bricks in MIX_PAIRS:
+                        if mix_name(scene, bricks) == name:
+                            return (scene, 0, -1.0, 30.0, name)
+    except (OSError, TypeError):
+        pass
+    return None
+
+
 def option_for(position, which=None):
+    forced = forced_mix(position)
+    if forced and (which is None or which == period(position)):
+        return forced
     options = rotation(position)
     # the offset keeps the four paintings of one day from showing the same level
     return options[((period(position) if which is None else which) + 5 * position) % len(options)]
