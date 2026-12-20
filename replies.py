@@ -105,7 +105,10 @@ WORLD_FILES = {
 # plays, jungle background). Spikyroad bricks are VERTICAL (a fall through a vine tunnel), so
 # in a horizontal scene half the screen is empty and the level cannot be played. Castle bricks
 # need their own scene's Murfy. So run bricks are the only donor.
-MIX_PAIRS = [(CASTLE, RUN), (SPIKYROAD, RUN)]
+# RESULT (20 Dec): every mix that loads is NOT PLAYABLE ("they load, they are not playable"),
+# so the list is empty and nothing is mixed. The machinery (tools/mix.py, set_row_generator,
+# data/force_mix) stays for other experiments.
+MIX_PAIRS = []
 
 
 def mix_name(scene, bricks):

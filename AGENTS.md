@@ -199,6 +199,18 @@ Rows 4-16 without a note about being requested are shapes read from code only.
   list<u32>, u32 unit (0 = 0'00"00, 1 = "m"; 7 gave no labels), u32 count shown under "Weekly
   Challengers", u8. Rank on Top 10 is the list position. Everyone is a chart on a time axis.
   replies.py `board_rows` sends only the player's best. Other tabs (Friends, Country) not looked at.
+- **Mixing worlds (tried 19-20 Dec, FAILED):** `tools/ipk.py` reads and writes .ipk bundles
+  (big-endian v5: index of entries at 0x30, data after the base offset; a patch bundle of stored
+  files is accepted by the game as patch_PC.ipk). A challenge level = main scene (background,
+  camera, special actors such as Murfy's `DRCPlayer` in challenge_castle_main_am) + one generator
+  `.isg` that embeds its world's bricks (ld/graph/sound). `tools/mix.py` adds a copy of another
+  world's generator under a scene's folder and `replies.set_row_generator` points the game's table
+  row at it in memory (writing /proc/pid/mem works without sudo; the row's file name is 36 bytes
+  at +0x14). The game also takes goal and limit from our 200/16 row, not from its table (verified).
+  Results: they load, none is playable: spikyroad bricks are vertical (half the screen empty in a
+  horizontal scene), castle bricks need their scene's Murfy, run bricks in the castle and spikyroad
+  scenes load but could not be played. `MIX_PAIRS` is empty. New backgrounds would need new scene
+  files, not recombination.
 - **Rotation (replies.py LEVELS, period, seconds_left, challenge_id):** the
   game's table has, per type 0..3, many (world, mode) pairs. We rotate through
   those with modes 0, 1, 2: Daily and Daily Expert change at UTC midnight,
