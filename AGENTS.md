@@ -29,6 +29,15 @@ challenge selection scene, so the online challenge room does not appear with it.
 Keep it out (`patch_PC.ipk.off`). The user does not want it; a switch script for
 it lives on the `training-room` branch.
 
+## Ubisoft Connect stub
+
+The game's `uplay_r1_loader.dll` is replaced by a stub (`tools/stubdll.py on ACCOUNT`; the
+name must be the Ubisoft account name, it is the save folder under Documents/Rayman Legends).
+The game then starts without Ubisoft Connect, and Steam sees it exit. `off` restores the
+original (kept as `uplay_r1_loader.dll.real`); Steam "verify files" would also undo it.
+Verified by the user: fast start, save loads, exit is seen by Steam. Challenges login with
+the stub not yet checked. Keep the Steam launch options empty.
+
 ## Files
 
 - `server.py`: redirect, web server, game protocol (PRUDP). Restart the server
